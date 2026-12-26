@@ -1,0 +1,97 @@
+package com.example.util
+
+import com.example.model.SystemTelemetrySnapshot
+import com.example.model.TempUnit
+import java.util.Locale
+
+object TelemetryFormatters {
+
+    fun formatBytes(bytes: Long): String {
+        if (bytes <= 0L) return "0 B"
+        val kb = 1024.0
+        val mb = kb * 1024.0
+        val gb = mb * 1024.0
+        val tb = gb * 1024.0
+        return when {
+            bytes >= tb -> String.format(Locale.US, "%.2f TB", bytes / tb)
+            bytes >= gb -> String.format(Locale.US, "%.1f GB", bytes / gb)
+            bytes >= mb -> String.format(Locale.US, "%.0f MB", bytes / mb)
+            bytes >= kb -> String.format(Locale.US, "%.0f KB", bytes / kb)
+            else -> "$bytes B"
+        }
+    }
+
+    fun formatThroughput(bytesPerSec: Long): String {
+        if (bytesPerSec <= 0L) return "0 KB/s"
+        val kb = bytesPerSec / 1024.0
+        val mb = kb / 1024.0
+        return when {
+            mb >= 10.0 -> String.format(Locale.US, "%.1f MB/s", mb)
+            mb >= 1.0 -> String.format(Locale.US, "%.2f MB/s", mb)
+            else -> String.format(Locale.US, "%.0f KB/s", kb)
+        }
+    }
+
+    fun formatFrequency(mhz: Float?): String {
+        if (mhz == null || mhz <= 0f) return "--"
+        return if (mhz >= 1000f) {
+            String.format(Locale.US, "%.2f GHz", mhz / 1000f)
+        } else {
+            String.format(Locale.US, "%.0f MHz", mhz)
+        }
+    }
+
+    fun formatUptime(seconds: Long): String {
+        if (seconds <= 0L) return "--"
+        val days = seconds / 86400
+        val hours = (seconds % 86400) / 3600
+        val mins = (seconds % 3600) / 60
+        return when {
+            days > 0 -> "${days}d ${hours}h ${mins}m"
+            hours > 0 -> "${hours}h ${mins}m"
+            else -> "${mins}m"
+        }
+    }
+
+    fun buildPlainTextSpecSheet(snapshot: SystemTelemetrySnapshot, tempUnit: TempUnit): String {
+        val sb = StringBuilder()
+        sb.appendLine("=== RigPulse Hardware Spec Sheet ===")
+        sb.appendLine("Host: ${snapshot.specs.hostname}")
+        sb.appendLine("OS: ${snapshot.specs.osName} ${snapshot.specs.osVersion}".trim())
+        if (snapshot.specs.kernelVersion.isNotBlank()) sb.appendLine("Kernel: ${snapshot.specs.kernelVersion}")
+        if (snapshot.specs.architecture.isNotBlank()) sb.appendLine("Arch: ${snapshot.specs.architecture}")
+        if (snapshot.specs.motherboard.isNotBlank()) sb.appendLine("Board: ${snapshot.specs.motherboard}")
+        if (snapshot.specs.uptimeSeconds > 0) sb.appendLine("Uptime: ${formatUptime(snapshot.specs.uptimeSeconds)}")
+        sb.appendLine()
+        sb.appendLine("[Processor]")
+        sb.appendLine("Model: ${snapshot.cpu.modelName}")
+        sb.appendLine("Cores: ${snapshot.cpu.physicalCores} physical / ${snapshot.cpu.logicalCores} logical")
+        sb.appendLine("Current Load: ${String.format(Locale.US, "%.1f%%", snapshot.cpu.usagePercent)}")
+        snapshot.cpu.currentClockMhz?.let { sb.appendLine("Clock: ${formatFrequency(it)}") }
+        snapshot.cpu.temperatureC?.let { sb.appendLine("Temperature: ${tempUnit.format(it)}") }
+        sb.appendLine()
+        sb.appendLine("[Memory]")
+        sb.appendLine("RAM: ${formatBytes(snapshot.memory.usedBytes)} / ${formatBytes(snapshot.memory.totalBytes)} (${String.format(Locale.US, "%.1f%%", snapshot.memory.usagePercent)})")
+        if (snapshot.memory.swapTotalBytes > 0L) {
+            sb.appendLine("Swap: ${formatBytes(snapshot.memory.swapUsedBytes)} / ${formatBytes(snapshot.memory.swapTotalBytes)}")
+        }
+        snapshot.gpu?.let { gpu ->
+            sb.appendLine()
+            sb.appendLine("[Graphics / Thermal]")
+            sb.appendLine("Name: ${gpu.name}")
+            gpu.usagePercent?.let { sb.appendLine("Load: ${String.format(Locale.US, "%.1f%%", it)}") }
+            gpu.temperatureC?.let { sb.appendLine("Temp: ${tempUnit.format(it)}") }
+            if (gpu.vramTotalBytes != null && gpu.vramUsedBytes != null) {
+                sb.appendLine("VRAM: ${formatBytes(gpu.vramUsedBytes)} / ${formatBytes(gpu.vramTotalBytes)}")
+            }
+        }
+        if (snapshot.storage.isNotEmpty()) {
+            sb.appendLine()
+            sb.appendLine("[Storage]")
+            snapshot.storage.forEach { vol ->
+                sb.appendLine("- ${vol.name} (${vol.mountPoint}): ${formatBytes(vol.usedBytes)} / ${formatBytes(vol.totalBytes)}")
+            }
+        }
+        return sb.toString().trimEnd()
+    }
+}

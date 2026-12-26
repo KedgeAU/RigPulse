@@ -1,0 +1,6 @@
+{
+  "name": "RigPulse",
+  "description": "Real-time computer specs and hardware telemetry dashboard for remote PCs and local devices.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
