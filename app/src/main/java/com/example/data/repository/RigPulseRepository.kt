@@ -12,6 +12,7 @@ import com.example.model.ComputerHost
 import com.example.model.ConnectionTestState
 import com.example.model.HistoryPoint
 import com.example.model.SystemTelemetrySnapshot
+import com.example.model.TelemetryProtocol
 import com.example.model.TempUnit
 import com.example.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -57,12 +58,25 @@ class RigPulseRepository(
             sampleDao.trimHistoryForHost(snapshot.hostId, keepCount = 120)
 
             if (!host.isLocal) {
-                hostDao.updateHostMetadata(
-                    id = host.id,
-                    lastSeen = snapshot.timestampMs,
-                    osName = snapshot.specs.osName,
-                    cpuModel = snapshot.cpu.modelName,
-                )
+                val shouldPinRigPulseAgent =
+                    host.protocol == TelemetryProtocol.AUTO &&
+                        snapshot.specs.detectedProtocol.contains("RigPulse", ignoreCase = true)
+                if (shouldPinRigPulseAgent) {
+                    hostDao.updateHostMetadataAndPinProtocol(
+                        id = host.id,
+                        lastSeen = snapshot.timestampMs,
+                        osName = snapshot.specs.osName,
+                        cpuModel = snapshot.cpu.modelName,
+                        protocol = TelemetryProtocol.RIGPULSE_AGENT.name,
+                    )
+                } else {
+                    hostDao.updateHostMetadata(
+                        id = host.id,
+                        lastSeen = snapshot.timestampMs,
+                        osName = snapshot.specs.osName,
+                        cpuModel = snapshot.cpu.modelName,
+                    )
+                }
             }
         }
         return result

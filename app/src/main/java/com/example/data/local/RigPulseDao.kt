@@ -20,6 +20,18 @@ interface ComputerHostDao {
     @Query("UPDATE computer_hosts SET lastSeenEpochMs = :lastSeen, lastKnownOs = :osName, lastKnownCpu = :cpuModel WHERE id = :id")
     suspend fun updateHostMetadata(id: String, lastSeen: Long, osName: String, cpuModel: String)
 
+    @Query(
+        "UPDATE computer_hosts SET lastSeenEpochMs = :lastSeen, lastKnownOs = :osName, lastKnownCpu = :cpuModel, " +
+            "protocol = CASE WHEN protocol = 'AUTO' THEN :protocol ELSE protocol END WHERE id = :id",
+    )
+    suspend fun updateHostMetadataAndPinProtocol(
+        id: String,
+        lastSeen: Long,
+        osName: String,
+        cpuModel: String,
+        protocol: String,
+    )
+
     @Query("DELETE FROM computer_hosts WHERE id = :id")
     suspend fun deleteHostById(id: String)
 }
