@@ -66,8 +66,8 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 760.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "settings_title") {
                 Text(
@@ -104,7 +104,7 @@ fun SettingsScreen(
 
             item(key = "units_theme_card") {
                 TelemetryCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         SectionCardHeader(
                             icon = Icons.Filled.Palette,
                             title = "${stringResource(R.string.settings_theme)} & Units",
@@ -112,7 +112,7 @@ fun SettingsScreen(
                             accentColor = colors.memory,
                         )
 
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = stringResource(R.string.settings_temp_unit),
                                 style = MaterialTheme.typography.titleSmall,
@@ -131,7 +131,7 @@ fun SettingsScreen(
                             }
                         }
 
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 text = stringResource(R.string.settings_theme),
                                 style = MaterialTheme.typography.titleSmall,
@@ -156,11 +156,11 @@ fun SettingsScreen(
 
             item(key = "alerts_card") {
                 TelemetryCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         SectionCardHeader(
                             icon = Icons.Filled.NotificationsActive,
                             title = stringResource(R.string.settings_alerts_title),
-                            subtitle = "Cards highlight amber or crimson when limits are exceeded",
+                            subtitle = "Cards highlight amber or coral when limits are exceeded",
                             accentColor = colors.warning,
                         )
 
@@ -193,7 +193,7 @@ fun SettingsScreen(
 
             item(key = "history_card") {
                 TelemetryCard {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         SectionCardHeader(
                             icon = Icons.Filled.DeleteSweep,
                             title = "Local Telemetry Cache",
@@ -218,7 +218,7 @@ fun SettingsScreen(
             }
 
             item(key = "settings_spacer") {
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -232,7 +232,7 @@ private fun ThresholdSliderRow(
     range: ClosedFloatingPointRange<Float>,
     onValueChange: (Float) -> Unit,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,

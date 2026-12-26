@@ -43,6 +43,7 @@ val RigPulseTypography = Typography(
         fontSize = 28.sp,
         lineHeight = 34.sp,
         letterSpacing = (-0.5).sp,
+        fontFeatureSettings = "tnum",
     ),
     headlineLarge = TextStyle(
         fontFamily = SpaceGroteskFontFamily,
@@ -101,6 +102,7 @@ val RigPulseTypography = Typography(
         fontSize = 13.sp,
         lineHeight = 18.sp,
         letterSpacing = 0.2.sp,
+        fontFeatureSettings = "tnum",
     ),
     labelMedium = TextStyle(
         fontFamily = JetBrainsMonoFontFamily,
@@ -108,6 +110,7 @@ val RigPulseTypography = Typography(
         fontSize = 11.sp,
         lineHeight = 15.sp,
         letterSpacing = 0.4.sp,
+        fontFeatureSettings = "tnum",
     ),
     labelSmall = TextStyle(
         fontFamily = JetBrainsMonoFontFamily,
@@ -115,6 +118,7 @@ val RigPulseTypography = Typography(
         fontSize = 10.sp,
         lineHeight = 14.sp,
         letterSpacing = 0.6.sp,
+        fontFeatureSettings = "tnum",
     ),
 )
 

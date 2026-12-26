@@ -104,8 +104,8 @@ fun ComputersScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 860.dp),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "computers_header") {
                 Row(
@@ -153,6 +153,7 @@ fun ComputersScreen(
 
             item(key = "local_device_card") {
                 val isSelected = activeHostId == ComputerHost.LOCAL_HOST_ID
+                val telemetryColors = LocalTelemetryColors.current
                 Surface(
                     onClick = { onSelectHost(ComputerHost.LOCAL_HOST_ID) },
                     modifier = Modifier
@@ -160,13 +161,13 @@ fun ComputersScreen(
                         .testTag("select_local_device_card"),
                     shape = MaterialTheme.shapes.medium,
                     color = if (isSelected) {
-                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                     } else {
                         MaterialTheme.colorScheme.surface
                     },
                     border = BorderStroke(
                         width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) MaterialTheme.colorScheme.primary else LocalTelemetryColors.current.cardBorder,
+                        color = if (isSelected) MaterialTheme.colorScheme.primary else telemetryColors.cardBorder,
                     ),
                 ) {
                     Row(
@@ -177,15 +178,15 @@ fun ComputersScreen(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.primary.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(8.dp),
+                            color = telemetryColors.androidAccent.copy(alpha = 0.16f),
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Smartphone,
                                 contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
+                                tint = telemetryColors.androidAccent,
                                 modifier = Modifier
-                                    .padding(10.dp)
+                                    .padding(8.dp)
                                     .size(22.dp),
                             )
                         }
@@ -317,6 +318,12 @@ private fun RemoteHostCard(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
 ) {
+    val telemetryColors = LocalTelemetryColors.current
+    val hostAccent = platformAccentColor(
+        host = host,
+        colors = telemetryColors,
+        fallback = MaterialTheme.colorScheme.primary,
+    )
     Surface(
         onClick = onSelect,
         modifier = Modifier
@@ -324,34 +331,34 @@ private fun RemoteHostCard(
             .testTag("remote_host_card_${host.id}"),
         shape = MaterialTheme.shapes.medium,
         color = if (isSelected) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.42f)
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
         } else {
             MaterialTheme.colorScheme.surface
         },
         border = BorderStroke(
             width = if (isSelected) 1.5.dp else 1.dp,
-            color = if (isSelected) MaterialTheme.colorScheme.primary else LocalTelemetryColors.current.cardBorder,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else telemetryColors.cardBorder,
         ),
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(14.dp),
+                .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
-                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(8.dp),
+                    color = hostAccent.copy(alpha = 0.14f),
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Computer,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
+                        tint = hostAccent,
                         modifier = Modifier
                             .padding(8.dp)
                             .size(20.dp),
@@ -372,12 +379,13 @@ private fun RemoteHostCard(
                         Surface(
                             shape = RoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.surfaceVariant,
+                            border = BorderStroke(1.dp, telemetryColors.cardBorder.copy(alpha = 0.7f)),
                         ) {
                             Text(
                                 text = host.protocol.shortBadge,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
                     }
@@ -453,15 +461,17 @@ fun AddEditHostSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 24.dp)
                 .navigationBarsPadding()
                 .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 text = stringResource(if (editingHost == null) R.string.add_host_title else R.string.edit_host_title),
@@ -681,15 +691,17 @@ fun PcAgentSetupSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
+                .padding(horizontal = 24.dp)
                 .navigationBarsPadding()
-                .padding(bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text(
                 text = "PC Telemetry Setup Guide",
@@ -765,14 +777,14 @@ fun PcAgentSetupSheet(
                     }
 
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = MaterialTheme.colorScheme.background,
+                        shape = RoundedCornerShape(8.dp),
+                        color = LocalTelemetryColors.current.codeSurface,
                         border = BorderStroke(1.dp, LocalTelemetryColors.current.cardBorder),
                     ) {
                         Text(
-                            text = CompanionScriptProvider.PYTHON_AGENT_SCRIPT.lines().take(26).joinToString("\n") + "\n# ... (Copy or Share for full 140-line script)",
+                            text = CompanionScriptProvider.PYTHON_AGENT_SCRIPT.lines().take(26).joinToString("\n") + "\n# ... (Copy or Share for full script)",
                             style = MonoMetricSmall,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.88f),
+                            color = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .horizontalScroll(rememberScrollState())

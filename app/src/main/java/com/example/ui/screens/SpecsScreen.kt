@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.DeveloperBoard
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Sensors
 import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.WarningAmber
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -114,8 +115,8 @@ private fun SpecsContentList(
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = 860.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item(key = "specs_header") {
             Row(
@@ -143,7 +144,7 @@ private fun SpecsContentList(
                         contentDescription = null,
                         modifier = Modifier.size(16.dp),
                     )
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.action_copy_specs))
                 }
             }
@@ -265,7 +266,7 @@ private fun SpecsContentList(
                     }
 
                     if (snapshot.storage.isNotEmpty()) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                        HorizontalDivider(color = colors.cardBorder)
                         snapshot.storage.forEach { vol ->
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Row(
@@ -286,7 +287,7 @@ private fun SpecsContentList(
                                     percent = vol.usagePercent,
                                     accentColor = colors.memory,
                                     segments = 18,
-                                    barHeight = 6.dp,
+                                    barHeight = 8.dp,
                                 )
                             }
                         }
@@ -341,12 +342,26 @@ private fun SpecKeyValueRow(
             modifier = Modifier.weight(0.45f),
         )
         Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = value.ifBlank { "--" },
-            style = MonoMetricSmall,
-            color = if (highlightWarning) LocalTelemetryColors.current.critical else MaterialTheme.colorScheme.onSurface,
-            textAlign = TextAlign.End,
+        Row(
             modifier = Modifier.weight(0.55f),
-        )
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (highlightWarning) {
+                Icon(
+                    imageVector = Icons.Filled.WarningAmber,
+                    contentDescription = "Warning",
+                    tint = LocalTelemetryColors.current.critical,
+                    modifier = Modifier.size(16.dp),
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+            }
+            Text(
+                text = value.ifBlank { "--" },
+                style = MonoMetricSmall,
+                color = if (highlightWarning) LocalTelemetryColors.current.critical else MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.End,
+            )
+        }
     }
 }

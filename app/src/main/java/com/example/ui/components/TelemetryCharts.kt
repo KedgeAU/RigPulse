@@ -1,11 +1,13 @@
 package com.example.ui.components
 
+import android.provider.Settings
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -29,6 +31,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,6 +44,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -52,6 +56,20 @@ import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+@Composable
+fun isReducedMotionEnabled(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f,
+            ) == 0f
+        }.getOrDefault(false)
+    }
+}
 
 /**
  * Precision 240-degree hardware arc gauge with tick graduations and smooth spring animation.
@@ -66,9 +84,10 @@ fun CircularArcGauge(
     subLabel: String? = null,
 ) {
     val clamped = percent.coerceIn(0f, 100f)
+    val reducedMotion = isReducedMotionEnabled()
     val animatedPercent by animateFloatAsState(
         targetValue = clamped,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 260f),
+        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.78f, stiffness = 260f),
         label = "gauge_sweep",
     )
     val trackColor = LocalTelemetryColors.current.gaugeTrack
@@ -290,9 +309,10 @@ fun SegmentedTelemetryBar(
     barHeight: Dp = 8.dp,
 ) {
     val clamped = percent.coerceIn(0f, 100f)
+    val reducedMotion = isReducedMotionEnabled()
     val animatedPct by animateFloatAsState(
         targetValue = clamped,
-        animationSpec = spring(dampingRatio = 0.85f, stiffness = 300f),
+        animationSpec = if (reducedMotion) snap() else spring(dampingRatio = 0.85f, stiffness = 300f),
         label = "seg_bar",
     )
     val trackColor = LocalTelemetryColors.current.gaugeTrack
@@ -330,9 +350,10 @@ fun StatusLedBadge(
     pulsing: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val shouldPulse = pulsing && !isReducedMotionEnabled()
     val infinite = rememberInfiniteTransition(label = "led_pulse")
     val pulseAlpha by infinite.animateFloat(
-        initialValue = if (pulsing) 0.35f else 1f,
+        initialValue = if (shouldPulse) 0.35f else 1f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
             animation = tween(900, easing = FastOutSlowInEasing),
@@ -348,14 +369,14 @@ fun StatusLedBadge(
         border = BorderStroke(1.dp, color.copy(alpha = 0.45f)),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(7.dp)
-                    .alpha(if (pulsing) pulseAlpha else 1f)
+                    .size(8.dp)
+                    .alpha(if (shouldPulse) pulseAlpha else 1f)
                     .background(color, CircleShape),
             )
             Text(
@@ -381,7 +402,8 @@ fun TelemetryCard(
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, borderColor),
-        tonalElevation = 1.dp,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Box(modifier = Modifier.padding(16.dp)) {
             content()
@@ -398,16 +420,17 @@ fun MetricPill(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
+        border = BorderStroke(1.dp, LocalTelemetryColors.current.cardBorder.copy(alpha = 0.65f)),
     ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
             Text(
                 text = label.uppercase(),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Spacer(modifier = Modifier.height(2.dp))
+            Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = value,
                 style = MonoMetricSmall,

@@ -90,6 +90,10 @@ import com.example.ui.components.TelemetryCard
 import com.example.ui.theme.LocalTelemetryColors
 import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.theme.MonoMetricSmall
+import com.example.ui.theme.StormBgDeep
+import com.example.ui.theme.StormTextBody
+import com.example.ui.theme.StormTextPrimary
+import com.example.ui.theme.TelemetryColors
 import com.example.util.TelemetryFormatters
 import java.util.Locale
 import kotlin.math.max
@@ -121,7 +125,7 @@ fun DashboardScreen(
                 .fillMaxSize()
                 .widthIn(max = 980.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item(key = "host_switcher") {
                 HostSwitcherStrip(
@@ -139,9 +143,9 @@ fun DashboardScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(vertical = 36.dp),
+                                    .padding(vertical = 32.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
                                 CircularProgressIndicator(
                                     color = MaterialTheme.colorScheme.primary,
@@ -190,7 +194,7 @@ fun DashboardScreen(
                         item(key = "cpu_mem_row") {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
                             ) {
                                 CpuTelemetryCard(
                                     cpu = snapshot.cpu,
@@ -270,6 +274,7 @@ private fun HostSwitcherStrip(
     onSelectHost: (String) -> Unit,
     onAddComputer: () -> Unit,
 ) {
+    val telemetryColors = LocalTelemetryColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -279,6 +284,11 @@ private fun HostSwitcherStrip(
     ) {
         hosts.forEach { host ->
             val selected = host.id == activeHostId
+            val hostAccent = platformAccentColor(
+                host = host,
+                colors = telemetryColors,
+                fallback = MaterialTheme.colorScheme.primary,
+            )
             FilterChip(
                 selected = selected,
                 onClick = { onSelectHost(host.id) },
@@ -300,7 +310,8 @@ private fun HostSwitcherStrip(
                 colors = FilterChipDefaults.filterChipColors(
                     selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                     selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    selectedLeadingIconColor = MaterialTheme.colorScheme.primary,
+                    selectedLeadingIconColor = hostAccent,
+                    iconColor = hostAccent,
                 ),
             )
         }
@@ -403,14 +414,15 @@ private fun HeroSystemBanner(
                             pulsing = !isPaused && !isStale,
                         )
                         Surface(
-                            shape = RoundedCornerShape(999.dp),
-                            color = Color.White.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(8.dp),
+                            color = StormBgDeep.copy(alpha = 0.78f),
+                            border = BorderStroke(1.dp, telemetryColors.cardBorder.copy(alpha = 0.85f)),
                         ) {
                             Text(
                                 text = "${snapshot.latencyMs} ms",
                                 style = MonoMetricSmall,
-                                color = Color.White.copy(alpha = 0.92f),
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                color = StormTextPrimary,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                             )
                         }
                     }
@@ -423,7 +435,7 @@ private fun HeroSystemBanner(
                             Icon(
                                 imageVector = Icons.Filled.Refresh,
                                 contentDescription = stringResource(R.string.action_refresh_now),
-                                tint = Color.White,
+                                tint = StormTextPrimary,
                                 modifier = Modifier.size(20.dp),
                             )
                         }
@@ -436,7 +448,7 @@ private fun HeroSystemBanner(
                                 contentDescription = stringResource(
                                     if (isPaused) R.string.action_resume_polling else R.string.action_pause_polling,
                                 ),
-                                tint = Color.White,
+                                tint = StormTextPrimary,
                                 modifier = Modifier.size(22.dp),
                             )
                         }
@@ -447,7 +459,7 @@ private fun HeroSystemBanner(
                     Text(
                         text = snapshot.specs.hostname.ifBlank { host.name },
                         style = MaterialTheme.typography.headlineMedium,
-                        color = Color.White,
+                        color = StormTextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -464,7 +476,7 @@ private fun HeroSystemBanner(
                             }
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = StormTextBody,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -515,14 +527,14 @@ private fun CpuTelemetryCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircularArcGauge(
                     percent = cpu.usagePercent,
                     label = "CPU",
                     accentColor = accent,
-                    size = 114.dp,
+                    size = 112.dp,
                     subLabel = cpu.temperatureC?.let { preferences.tempUnit.format(it) },
                 )
 
@@ -683,14 +695,14 @@ private fun MemoryTelemetryCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CircularArcGauge(
                     percent = memory.usagePercent,
                     label = "RAM",
                     accentColor = accent,
-                    size = 114.dp,
+                    size = 112.dp,
                     subLabel = TelemetryFormatters.formatBytes(memory.usedBytes),
                 )
 
@@ -804,7 +816,7 @@ private fun GpuThermalCard(
 
             val vramPct = gpu.vramUsagePercent
             if (vramPct != null && gpu.vramUsedBytes != null && gpu.vramTotalBytes != null) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -824,7 +836,7 @@ private fun GpuThermalCard(
                         percent = vramPct,
                         accentColor = accent,
                         segments = 20,
-                        barHeight = 7.dp,
+                        barHeight = 8.dp,
                     )
                 }
             }
@@ -856,7 +868,7 @@ private fun NetworkIoCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 MetricPill(
                     label = "Download (RX)",
@@ -879,7 +891,7 @@ private fun NetworkIoCard(
                     secondaryValues = txSeries,
                     secondaryColor = colors.networkTx,
                     maxValue = maxKbps,
-                    modifier = Modifier.height(52.dp),
+                    modifier = Modifier.height(48.dp),
                     chartDescription = "Network download and upload rate sparkline",
                 )
             }
@@ -942,8 +954,9 @@ private fun StorageSummaryCard(volumes: List<StorageVolume>) {
 
 @Composable
 private fun TopProcessesCard(processes: List<ProcessInfo>) {
+    val colors = LocalTelemetryColors.current
     TelemetryCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             SectionCardHeader(
                 icon = Icons.Filled.Terminal,
                 title = stringResource(R.string.section_processes),
@@ -955,23 +968,23 @@ private fun TopProcessesCard(processes: List<ProcessInfo>) {
                 Text(
                     text = "PROCESS",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = colors.mutedText,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
                     text = "CPU",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(62.dp),
+                    color = colors.mutedText,
+                    modifier = Modifier.width(64.dp),
                 )
                 Text(
                     text = "RAM",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.width(58.dp),
+                    color = colors.mutedText,
+                    modifier = Modifier.width(60.dp),
                 )
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            HorizontalDivider(color = colors.cardBorder)
 
             processes.forEach { proc ->
                 Row(
@@ -988,20 +1001,20 @@ private fun TopProcessesCard(processes: List<ProcessInfo>) {
                         Text(
                             text = "PID ${proc.pid}",
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = colors.mutedText,
                         )
                     }
                     Text(
                         text = String.format(Locale.US, "%.1f%%", proc.cpuPercent),
                         style = MonoMetricSmall,
-                        color = LocalTelemetryColors.current.cpu,
-                        modifier = Modifier.width(62.dp),
+                        color = colors.cpu,
+                        modifier = Modifier.width(64.dp),
                     )
                     Text(
                         text = String.format(Locale.US, "%.1f%%", proc.memoryPercent),
                         style = MonoMetricSmall,
-                        color = LocalTelemetryColors.current.memory,
-                        modifier = Modifier.width(58.dp),
+                        color = colors.memory,
+                        modifier = Modifier.width(60.dp),
                     )
                 }
             }
@@ -1021,7 +1034,7 @@ private fun RemoteUnreachableCard(
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Icon(
                     imageVector = Icons.Filled.WarningAmber,
@@ -1043,8 +1056,9 @@ private fun RemoteUnreachableCard(
             }
 
             Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+                shape = RoundedCornerShape(8.dp),
+                color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.7f),
+                border = BorderStroke(1.dp, colors.critical.copy(alpha = 0.45f)),
             ) {
                 Column(
                     modifier = Modifier
@@ -1075,7 +1089,7 @@ private fun RemoteUnreachableCard(
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 Button(
                     onClick = onRetry,
@@ -1084,7 +1098,7 @@ private fun RemoteUnreachableCard(
                         .testTag("retry_remote_button"),
                 ) {
                     Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(6.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
                     Text(stringResource(R.string.action_retry))
                 }
                 OutlinedButton(
@@ -1109,6 +1123,21 @@ private fun RemoteUnreachableCard(
     }
 }
 
+internal fun platformAccentColor(
+    host: ComputerHost,
+    colors: TelemetryColors,
+    fallback: Color,
+): Color {
+    if (host.isLocal) return colors.androidAccent
+    val os = host.lastKnownOs.lowercase(Locale.US)
+    return when {
+        os.contains("mac") || os.contains("darwin") || os.contains("os x") -> colors.macAccent
+        os.contains("win") -> colors.windowsAccent
+        os.contains("android") -> colors.androidAccent
+        else -> fallback
+    }
+}
+
 @Composable
 internal fun SectionCardHeader(
     icon: ImageVector,
@@ -1119,10 +1148,10 @@ internal fun SectionCardHeader(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Surface(
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(8.dp),
             color = accentColor.copy(alpha = 0.14f),
         ) {
             Icon(
