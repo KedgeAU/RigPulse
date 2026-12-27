@@ -32,6 +32,9 @@ interface ComputerHostDao {
         protocol: String,
     )
 
+    @Query("UPDATE computer_hosts SET routeMode = :routeMode WHERE id = :id")
+    suspend fun updateRouteMode(id: String, routeMode: String)
+
     @Query("DELETE FROM computer_hosts WHERE id = :id")
     suspend fun deleteHostById(id: String)
 }

@@ -1,10 +1,14 @@
 package com.example.data.local
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.model.ComputerHost
+import com.example.model.DevicePlatform
 import com.example.model.HistoryPoint
+import com.example.model.RemoteDesktopProtocol
+import com.example.model.RouteMode
 import com.example.model.TelemetryProtocol
 
 @Entity(tableName = "computer_hosts")
@@ -19,6 +23,15 @@ data class ComputerHostEntity(
     val lastSeenEpochMs: Long,
     val lastKnownOs: String,
     val lastKnownCpu: String,
+    @ColumnInfo(defaultValue = "") val localHost: String = "",
+    @ColumnInfo(defaultValue = "") val tailscaleHost: String = "",
+    @ColumnInfo(defaultValue = "AUTO_LOCAL_FIRST") val routeMode: String = RouteMode.AUTO_LOCAL_FIRST.name,
+    @ColumnInfo(defaultValue = "") val sshUser: String = "",
+    @ColumnInfo(defaultValue = "22") val sshPort: Int = 22,
+    @ColumnInfo(defaultValue = "NONE") val remoteDesktopProtocol: String = RemoteDesktopProtocol.NONE.name,
+    val remoteDesktopPort: Int? = null,
+    @ColumnInfo(defaultValue = "") val webAppUrl: String = "",
+    @ColumnInfo(defaultValue = "UNKNOWN") val platform: String = DevicePlatform.UNKNOWN.name,
 ) {
     fun toDomain(): ComputerHost = ComputerHost(
         id = id,
@@ -32,6 +45,15 @@ data class ComputerHostEntity(
         lastSeenEpochMs = lastSeenEpochMs,
         lastKnownOs = lastKnownOs,
         lastKnownCpu = lastKnownCpu,
+        localHost = localHost,
+        tailscaleHost = tailscaleHost,
+        routeMode = RouteMode.fromName(routeMode),
+        sshUser = sshUser,
+        sshPort = sshPort,
+        remoteDesktopProtocol = RemoteDesktopProtocol.fromName(remoteDesktopProtocol),
+        remoteDesktopPort = remoteDesktopPort,
+        webAppUrl = webAppUrl,
+        platform = DevicePlatform.fromName(platform),
     )
 
     companion object {
@@ -46,6 +68,15 @@ data class ComputerHostEntity(
             lastSeenEpochMs = domain.lastSeenEpochMs,
             lastKnownOs = domain.lastKnownOs,
             lastKnownCpu = domain.lastKnownCpu,
+            localHost = domain.localHost,
+            tailscaleHost = domain.tailscaleHost,
+            routeMode = domain.routeMode.name,
+            sshUser = domain.sshUser,
+            sshPort = domain.sshPort,
+            remoteDesktopProtocol = domain.remoteDesktopProtocol.name,
+            remoteDesktopPort = domain.remoteDesktopPort,
+            webAppUrl = domain.webAppUrl,
+            platform = domain.platform.name,
         )
     }
 }

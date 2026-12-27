@@ -1129,12 +1129,12 @@ internal fun platformAccentColor(
     fallback: Color,
 ): Color {
     if (host.isLocal) return colors.androidAccent
-    val os = host.lastKnownOs.lowercase(Locale.US)
-    return when {
-        os.contains("mac") || os.contains("darwin") || os.contains("os x") -> colors.macAccent
-        os.contains("win") -> colors.windowsAccent
-        os.contains("android") -> colors.androidAccent
-        else -> fallback
+    return when (host.resolvedPlatform) {
+        com.example.model.DevicePlatform.MACOS -> colors.macAccent
+        com.example.model.DevicePlatform.WINDOWS -> colors.windowsAccent
+        com.example.model.DevicePlatform.ANDROID -> colors.androidAccent
+        com.example.model.DevicePlatform.LINUX -> colors.info
+        com.example.model.DevicePlatform.UNKNOWN -> fallback
     }
 }
 

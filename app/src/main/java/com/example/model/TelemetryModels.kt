@@ -70,6 +70,55 @@ enum class ThemeMode(val label: String) {
     }
 }
 
+enum class RouteMode(val label: String, val shortLabel: String) {
+    AUTO_LOCAL_FIRST("Auto (Local first)", "Auto"),
+    LOCAL_ONLY("Local Only", "Local"),
+    TAILSCALE_ONLY("Tailscale Only", "Tailscale");
+
+    companion object {
+        fun fromName(value: String): RouteMode =
+            entries.firstOrNull { it.name == value } ?: AUTO_LOCAL_FIRST
+    }
+}
+
+enum class ActiveRoute(val label: String) {
+    LAN("LAN"),
+    TAILSCALE("Tailscale"),
+    LOCAL_DEVICE("Local");
+}
+
+enum class RemoteDesktopProtocol(val displayName: String, val defaultPort: Int) {
+    NONE("None", 0),
+    VNC("VNC", 5900),
+    RDP("RDP", 3389);
+
+    companion object {
+        fun fromName(value: String): RemoteDesktopProtocol =
+            entries.firstOrNull { it.name == value } ?: NONE
+    }
+}
+
+enum class DevicePlatform(val displayName: String) {
+    UNKNOWN("Auto"),
+    WINDOWS("Windows"),
+    MACOS("macOS"),
+    LINUX("Linux"),
+    ANDROID("Android");
+
+    companion object {
+        fun fromName(value: String): DevicePlatform =
+            entries.firstOrNull { it.name == value } ?: UNKNOWN
+    }
+}
+
+data class HostConnectionStatus(
+    val isOnline: Boolean = false,
+    val activeRoute: ActiveRoute? = null,
+    val resolvedHost: String? = null,
+    val latencyMs: Long? = null,
+    val checkedAtMs: Long = 0L,
+)
+
 data class ComputerHost(
     val id: String,
     val name: String,
@@ -82,9 +131,49 @@ data class ComputerHost(
     val lastSeenEpochMs: Long = 0L,
     val lastKnownOs: String = "",
     val lastKnownCpu: String = "",
+    val localHost: String = "",
+    val tailscaleHost: String = "",
+    val routeMode: RouteMode = RouteMode.AUTO_LOCAL_FIRST,
+    val sshUser: String = "",
+    val sshPort: Int = 22,
+    val remoteDesktopProtocol: RemoteDesktopProtocol = RemoteDesktopProtocol.NONE,
+    val remoteDesktopPort: Int? = null,
+    val webAppUrl: String = "",
+    val platform: DevicePlatform = DevicePlatform.UNKNOWN,
 ) {
+    val effectiveLocalHost: String
+        get() = localHost.trim().ifBlank {
+            if (tailscaleHost.isBlank()) host.trim() else ""
+        }
+
+    val effectiveTailscaleHost: String
+        get() = tailscaleHost.trim()
+
+    val resolvedPlatform: DevicePlatform
+        get() {
+            if (isLocal) return DevicePlatform.ANDROID
+            if (platform != DevicePlatform.UNKNOWN) return platform
+            val os = lastKnownOs.lowercase()
+            return when {
+                os.contains("mac") || os.contains("darwin") || os.contains("os x") -> DevicePlatform.MACOS
+                os.contains("win") -> DevicePlatform.WINDOWS
+                os.contains("android") -> DevicePlatform.ANDROID
+                os.contains("linux") || os.contains("ubuntu") || os.contains("debian") || os.contains("fedora") || os.contains("arch") -> DevicePlatform.LINUX
+                else -> DevicePlatform.UNKNOWN
+            }
+        }
+
+    val primaryDisplayHost: String
+        get() = when {
+            isLocal -> "localhost"
+            routeMode == RouteMode.TAILSCALE_ONLY && effectiveTailscaleHost.isNotBlank() -> effectiveTailscaleHost
+            effectiveLocalHost.isNotBlank() -> effectiveLocalHost
+            effectiveTailscaleHost.isNotBlank() -> effectiveTailscaleHost
+            else -> host.trim()
+        }
+
     val endpointLabel: String
-        get() = if (isLocal) "On-device sensors" else "${if (useHttps) "https" else "http"}://$host:$port"
+        get() = if (isLocal) "On-device sensors" else "${if (useHttps) "https" else "http"}://$primaryDisplayHost:$port"
 
     companion object {
         const val LOCAL_HOST_ID = "local_device"
@@ -95,6 +184,7 @@ data class ComputerHost(
             host = "localhost",
             port = 0,
             isLocal = true,
+            platform = DevicePlatform.ANDROID,
         )
     }
 }

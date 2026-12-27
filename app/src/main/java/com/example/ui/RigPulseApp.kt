@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Dashboard
+import androidx.compose.material.icons.filled.Lan
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Dashboard
+import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material3.HorizontalDivider
@@ -55,6 +57,7 @@ import com.example.R
 import com.example.model.ComputerHost
 import com.example.ui.screens.AddEditHostSheet
 import com.example.ui.screens.ComputersScreen
+import com.example.ui.screens.ConnectionsScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.PcAgentSetupSheet
 import com.example.ui.screens.SettingsScreen
@@ -65,6 +68,7 @@ import com.example.ui.viewmodel.RigPulseViewModel
 import kotlinx.coroutines.launch
 
 const val ROUTE_DASHBOARD = "dashboard"
+const val ROUTE_CONNECTIONS = "connections"
 const val ROUTE_SPECS = "specs"
 const val ROUTE_COMPUTERS = "computers"
 const val ROUTE_SETTINGS = "settings"
@@ -79,6 +83,7 @@ private data class NavItem(
 
 private val TopDestinations = listOf(
     NavItem(ROUTE_DASHBOARD, R.string.nav_dashboard, Icons.Filled.Dashboard, Icons.Outlined.Dashboard, "nav_dashboard"),
+    NavItem(ROUTE_CONNECTIONS, R.string.nav_connections, Icons.Filled.Lan, Icons.Outlined.Lan, "nav_connections"),
     NavItem(ROUTE_SPECS, R.string.nav_specs, Icons.Filled.Memory, Icons.Outlined.Memory, "nav_specs"),
     NavItem(ROUTE_COMPUTERS, R.string.nav_computers, Icons.Filled.Computer, Icons.Outlined.Computer, "nav_computers"),
     NavItem(ROUTE_SETTINGS, R.string.nav_settings, Icons.Filled.Tune, Icons.Outlined.Tune, "nav_settings"),
@@ -90,6 +95,8 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
     val allHosts by viewModel.allHosts.collectAsStateWithLifecycle()
     val remoteHosts by viewModel.remoteHosts.collectAsStateWithLifecycle()
     val activeHost by viewModel.activeHost.collectAsStateWithLifecycle()
+    val hostStatuses by viewModel.hostStatuses.collectAsStateWithLifecycle()
+    val isProbingConnections by viewModel.isProbingConnections.collectAsStateWithLifecycle()
     val telemetryState by viewModel.telemetryState.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val isPollingPaused by viewModel.isPollingPaused.collectAsStateWithLifecycle()
@@ -233,6 +240,31 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                                 )
                             }
 
+                            composable(ROUTE_CONNECTIONS) {
+                                ConnectionsScreen(
+                                    allHosts = allHosts,
+                                    hostStatuses = hostStatuses,
+                                    isProbing = isProbingConnections,
+                                    onRefreshStatuses = viewModel::refreshConnectionStatuses,
+                                    onAddComputer = {
+                                        editingHost = null
+                                        viewModel.resetConnectionTest()
+                                        showHostSheet = true
+                                    },
+                                    onEditComputer = { host ->
+                                        editingHost = host
+                                        viewModel.resetConnectionTest()
+                                        showHostSheet = true
+                                    },
+                                    onOpenTelemetry = { id ->
+                                        viewModel.selectHost(id)
+                                        navigateToRoute(ROUTE_DASHBOARD)
+                                    },
+                                    onUpdateRouteMode = viewModel::updateHostRouteMode,
+                                    onShowMessage = showMessage,
+                                )
+                            }
+
                             composable(ROUTE_SPECS) {
                                 SpecsScreen(
                                     telemetryState = telemetryState,
@@ -286,22 +318,41 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                 AddEditHostSheet(
                     editingHost = editingHost,
                     testState = connectionTestState,
-                    onTestConnection = viewModel::testHostConnection,
-                    onSave = { name, addr, port, https, protocol, token ->
+                    onTestConnection = { form ->
+                        viewModel.testHostConnection(
+                            hostAddress = form.hostAddress,
+                            port = form.port,
+                            useHttps = form.useHttps,
+                            protocol = form.protocol,
+                            apiToken = form.apiToken,
+                            localHost = form.localHost,
+                            tailscaleHost = form.tailscaleHost,
+                            routeMode = form.routeMode,
+                        )
+                    },
+                    onSave = { form ->
                         viewModel.saveRemoteHost(
                             existingId = editingHost?.id,
-                            name = name,
-                            hostAddress = addr,
-                            port = port,
-                            useHttps = https,
-                            protocol = protocol,
-                            apiToken = token,
-                            selectImmediately = true,
+                            name = form.name,
+                            hostAddress = form.hostAddress,
+                            port = form.port,
+                            useHttps = form.useHttps,
+                            protocol = form.protocol,
+                            apiToken = form.apiToken,
+                            localHost = form.localHost,
+                            tailscaleHost = form.tailscaleHost,
+                            routeMode = form.routeMode,
+                            sshUser = form.sshUser,
+                            sshPort = form.sshPort,
+                            remoteDesktopProtocol = form.remoteDesktopProtocol,
+                            remoteDesktopPort = form.remoteDesktopPort,
+                            webAppUrl = form.webAppUrl,
+                            platform = form.platform,
+                            selectImmediately = false,
                         )
                         showHostSheet = false
                         editingHost = null
                         viewModel.resetConnectionTest()
-                        navigateToRoute(ROUTE_DASHBOARD)
                     },
                     onDismiss = {
                         showHostSheet = false

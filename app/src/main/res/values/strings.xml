@@ -3,12 +3,14 @@
 
     <!-- Navigation -->
     <string name="nav_dashboard">Overview</string>
+    <string name="nav_connections">Connections</string>
     <string name="nav_specs">Specs</string>
-    <string name="nav_computers">Computers</string>
+    <string name="nav_computers">Hosts</string>
     <string name="nav_settings">Settings</string>
 
     <!-- Common -->
     <string name="action_add_computer">Add Computer</string>
+    <string name="action_add_short">Add</string>
     <string name="action_connect_pc">Connect PC</string>
     <string name="action_retry">Retry</string>
     <string name="action_edit">Edit</string>
@@ -68,11 +70,36 @@
     <string name="edit_host_title">Edit Computer</string>
     <string name="field_host_name">Display Name</string>
     <string name="field_host_address">IP Address or Hostname</string>
+    <string name="field_local_host">LAN Host / IP (Optional)</string>
+    <string name="field_tailscale_host">Tailscale Host / IP (Optional)</string>
     <string name="field_host_port">Port</string>
     <string name="field_host_token">Bearer Token (Optional)</string>
     <string name="field_host_https">Use HTTPS</string>
     <string name="field_protocol">Telemetry Protocol</string>
+    <string name="field_route_mode">Preferred Route</string>
+    <string name="field_platform">Platform</string>
+    <string name="field_ssh_user">SSH User (Optional)</string>
+    <string name="field_ssh_port">SSH Port</string>
+    <string name="field_remote_desktop">Screen Sharing / Remote Desktop</string>
+    <string name="field_remote_desktop_port">Remote Desktop Port (Optional)</string>
+    <string name="field_web_app_url">Web App / Hub URL (Optional)</string>
     <string name="agent_script_copied">Python agent script copied to clipboard</string>
+
+    <!-- Connections & Quick Actions -->
+    <string name="connections_title">Connections</string>
+    <string name="connections_subtitle">Quick launch SSH, Remote Desktop, Web Hubs &amp; Telemetry</string>
+    <string name="connections_empty_title">Add Remote Devices</string>
+    <string name="connections_empty_body">Configure LAN and Tailscale routes with one-tap SSH, VNC/RDP, and Web Hub quick actions.</string>
+    <string name="quick_action_ssh">SSH Terminal</string>
+    <string name="quick_action_vnc">Screen Sharing (VNC)</string>
+    <string name="quick_action_rdp">Remote Desktop (RDP)</string>
+    <string name="quick_action_remote_desktop">Screen Sharing / Remote Desktop</string>
+    <string name="quick_action_web_app">Open Web App / Hub</string>
+    <string name="quick_action_telemetry">Open Telemetry</string>
+    <string name="route_selector_label">Active Route Mode</string>
+    <string name="route_mode_auto_short">Auto (Local)</string>
+    <string name="route_mode_local_short">Local</string>
+    <string name="route_mode_tailscale_short">Tailscale</string>
 
     <!-- Settings -->
     <string name="settings_title">Telemetry Settings</string>

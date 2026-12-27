@@ -77,11 +77,32 @@ import com.example.R
 import com.example.data.telemetry.CompanionScriptProvider
 import com.example.model.ComputerHost
 import com.example.model.ConnectionTestState
+import com.example.model.DevicePlatform
+import com.example.model.RemoteDesktopProtocol
+import com.example.model.RouteMode
 import com.example.model.TelemetryProtocol
 import com.example.ui.components.StatusLedBadge
 import com.example.ui.components.TelemetryCard
 import com.example.ui.theme.LocalTelemetryColors
 import com.example.ui.theme.MonoMetricSmall
+
+data class HostFormSubmission(
+    val name: String,
+    val hostAddress: String,
+    val port: Int,
+    val useHttps: Boolean,
+    val protocol: TelemetryProtocol,
+    val apiToken: String,
+    val localHost: String,
+    val tailscaleHost: String,
+    val routeMode: RouteMode,
+    val sshUser: String,
+    val sshPort: Int,
+    val remoteDesktopProtocol: RemoteDesktopProtocol,
+    val remoteDesktopPort: Int?,
+    val webAppUrl: String,
+    val platform: DevicePlatform,
+)
 
 @Composable
 fun ComputersScreen(
@@ -439,13 +460,24 @@ private fun RemoteHostCard(
 fun AddEditHostSheet(
     editingHost: ComputerHost?,
     testState: ConnectionTestState,
-    onTestConnection: (hostAddress: String, port: Int, useHttps: Boolean, protocol: TelemetryProtocol, token: String) -> Unit,
-    onSave: (name: String, hostAddress: String, port: Int, useHttps: Boolean, protocol: TelemetryProtocol, token: String) -> Unit,
+    onTestConnection: (HostFormSubmission) -> Unit,
+    onSave: (HostFormSubmission) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var name by rememberSaveable(editingHost?.id) { mutableStateOf(editingHost?.name ?: "") }
-    var hostAddress by rememberSaveable(editingHost?.id) { mutableStateOf(editingHost?.host ?: "") }
+    var localHost by rememberSaveable(editingHost?.id) {
+        mutableStateOf(editingHost?.effectiveLocalHost ?: "")
+    }
+    var tailscaleHost by rememberSaveable(editingHost?.id) {
+        mutableStateOf(editingHost?.tailscaleHost ?: "")
+    }
+    var routeMode by rememberSaveable(editingHost?.id) {
+        mutableStateOf(editingHost?.routeMode ?: RouteMode.AUTO_LOCAL_FIRST)
+    }
+    var platform by rememberSaveable(editingHost?.id) {
+        mutableStateOf(editingHost?.platform ?: DevicePlatform.UNKNOWN)
+    }
     var protocol by rememberSaveable(editingHost?.id) {
         mutableStateOf(editingHost?.protocol ?: TelemetryProtocol.AUTO)
     }
@@ -454,9 +486,45 @@ fun AddEditHostSheet(
     }
     var useHttps by rememberSaveable(editingHost?.id) { mutableStateOf(editingHost?.useHttps ?: false) }
     var apiToken by rememberSaveable(editingHost?.id) { mutableStateOf(editingHost?.apiToken ?: "") }
+    var sshUser by rememberSaveable(editingHost?.id) { mutableStateOf(editingHost?.sshUser ?: "") }
+    var sshPortText by rememberSaveable(editingHost?.id) {
+        mutableStateOf((editingHost?.sshPort ?: 22).toString())
+    }
+    var remoteDesktopProtocol by rememberSaveable(editingHost?.id) {
+        mutableStateOf(editingHost?.remoteDesktopProtocol ?: RemoteDesktopProtocol.NONE)
+    }
+    var remoteDesktopPortText by rememberSaveable(editingHost?.id) {
+        mutableStateOf(editingHost?.remoteDesktopPort?.toString() ?: "")
+    }
+    var webAppUrl by rememberSaveable(editingHost?.id) { mutableStateOf(editingHost?.webAppUrl ?: "") }
 
     val parsedPort = portText.toIntOrNull()
-    val isFormValid = hostAddress.trim().isNotBlank() && parsedPort != null && parsedPort in 1..65535
+    val parsedSshPort = sshPortText.toIntOrNull()?.takeIf { it in 1..65535 } ?: 22
+    val parsedRdPort = remoteDesktopPortText.toIntOrNull()?.takeIf { it in 1..65535 }
+    val hasRequiredHost = when (routeMode) {
+        RouteMode.LOCAL_ONLY -> localHost.trim().isNotBlank()
+        RouteMode.TAILSCALE_ONLY -> tailscaleHost.trim().isNotBlank()
+        RouteMode.AUTO_LOCAL_FIRST -> localHost.trim().isNotBlank() || tailscaleHost.trim().isNotBlank()
+    }
+    val isFormValid = hasRequiredHost && parsedPort != null && parsedPort in 1..65535
+
+    fun buildSubmission(): HostFormSubmission = HostFormSubmission(
+        name = name,
+        hostAddress = localHost.trim().ifBlank { tailscaleHost.trim() },
+        port = parsedPort ?: protocol.defaultPort,
+        useHttps = useHttps,
+        protocol = protocol,
+        apiToken = apiToken,
+        localHost = localHost.trim(),
+        tailscaleHost = tailscaleHost.trim(),
+        routeMode = routeMode,
+        sshUser = sshUser.trim(),
+        sshPort = parsedSshPort,
+        remoteDesktopProtocol = remoteDesktopProtocol,
+        remoteDesktopPort = parsedRdPort,
+        webAppUrl = webAppUrl.trim(),
+        platform = platform,
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -482,22 +550,42 @@ fun AddEditHostSheet(
                 value = name,
                 onValueChange = { name = it },
                 label = { Text(stringResource(R.string.field_host_name)) },
-                placeholder = { Text("Workstation PC / Home Server") },
+                placeholder = { Text("Workstation / Home Server") },
                 singleLine = true,
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("host_name_input"),
             )
 
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.field_platform),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    DevicePlatform.entries.forEach { item ->
+                        FilterChip(
+                            selected = platform == item,
+                            onClick = { platform = item },
+                            modifier = Modifier.testTag("platform_${item.name.lowercase()}"),
+                            label = { Text(item.displayName) },
+                        )
+                    }
+                }
+            }
+
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 OutlinedTextField(
-                    value = hostAddress,
-                    onValueChange = { hostAddress = it },
-                    label = { Text(stringResource(R.string.field_host_address)) },
-                    placeholder = { Text("192.168.1.42") },
+                    value = localHost,
+                    onValueChange = { localHost = it },
+                    label = { Text(stringResource(R.string.field_local_host)) },
+                    placeholder = { Text("192.0.2.10") },
                     singleLine = true,
                     modifier = Modifier
                         .weight(1.6f)
@@ -513,6 +601,37 @@ fun AddEditHostSheet(
                         .weight(0.9f)
                         .testTag("host_port_input"),
                 )
+            }
+
+            OutlinedTextField(
+                value = tailscaleHost,
+                onValueChange = { tailscaleHost = it },
+                label = { Text(stringResource(R.string.field_tailscale_host)) },
+                placeholder = { Text("workstation.example.ts.net") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("host_tailscale_input"),
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.field_route_mode),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    RouteMode.entries.forEach { item ->
+                        FilterChip(
+                            selected = routeMode == item,
+                            onClick = { routeMode = item },
+                            modifier = Modifier.testTag("route_mode_${item.name.lowercase()}"),
+                            label = { Text(item.label) },
+                        )
+                    }
+                }
             }
 
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -567,6 +686,84 @@ fun AddEditHostSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .testTag("host_token_input"),
+            )
+
+            HorizontalDivider(color = LocalTelemetryColors.current.cardBorder)
+
+            Text(
+                text = "Quick Actions (Optional)",
+                style = MaterialTheme.typography.titleMedium,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = sshUser,
+                    onValueChange = { sshUser = it },
+                    label = { Text(stringResource(R.string.field_ssh_user)) },
+                    placeholder = { Text("admin") },
+                    singleLine = true,
+                    modifier = Modifier
+                        .weight(1.6f)
+                        .testTag("host_ssh_user_input"),
+                )
+                OutlinedTextField(
+                    value = sshPortText,
+                    onValueChange = { value -> sshPortText = value.filter { it.isDigit() }.take(5) },
+                    label = { Text(stringResource(R.string.field_ssh_port)) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .weight(0.9f)
+                        .testTag("host_ssh_port_input"),
+                )
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.field_remote_desktop),
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    RemoteDesktopProtocol.entries.forEach { item ->
+                        FilterChip(
+                            selected = remoteDesktopProtocol == item,
+                            onClick = { remoteDesktopProtocol = item },
+                            modifier = Modifier.testTag("rdp_protocol_${item.name.lowercase()}"),
+                            label = { Text(item.displayName) },
+                        )
+                    }
+                }
+            }
+
+            if (remoteDesktopProtocol != RemoteDesktopProtocol.NONE) {
+                OutlinedTextField(
+                    value = remoteDesktopPortText,
+                    onValueChange = { value -> remoteDesktopPortText = value.filter { it.isDigit() }.take(5) },
+                    label = { Text(stringResource(R.string.field_remote_desktop_port)) },
+                    placeholder = { Text(remoteDesktopProtocol.defaultPort.toString()) },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("host_rdp_port_input"),
+                )
+            }
+
+            OutlinedTextField(
+                value = webAppUrl,
+                onValueChange = { webAppUrl = it },
+                label = { Text(stringResource(R.string.field_web_app_url)) },
+                placeholder = { Text("https://hub.example.ts.net") },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("host_web_app_url_input"),
             )
 
             // Connection test feedback banner
@@ -646,8 +843,8 @@ fun AddEditHostSheet(
             ) {
                 OutlinedButton(
                     onClick = {
-                        if (isFormValid && parsedPort != null) {
-                            onTestConnection(hostAddress, parsedPort, useHttps, protocol, apiToken)
+                        if (isFormValid) {
+                            onTestConnection(buildSubmission())
                         }
                     },
                     enabled = isFormValid && testState !is ConnectionTestState.Testing,
@@ -661,8 +858,8 @@ fun AddEditHostSheet(
                 }
                 Button(
                     onClick = {
-                        if (isFormValid && parsedPort != null) {
-                            onSave(name, hostAddress, parsedPort, useHttps, protocol, apiToken)
+                        if (isFormValid) {
+                            onSave(buildSubmission())
                         }
                     },
                     enabled = isFormValid,

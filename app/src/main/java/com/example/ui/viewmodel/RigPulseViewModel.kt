@@ -11,13 +11,20 @@ import com.example.data.telemetry.RemotePcTelemetryClient
 import com.example.model.AppPreferences
 import com.example.model.ComputerHost
 import com.example.model.ConnectionTestState
+import com.example.model.DevicePlatform
 import com.example.model.HistoryPoint
+import com.example.model.HostConnectionStatus
+import com.example.model.RemoteDesktopProtocol
+import com.example.model.RouteMode
 import com.example.model.TelemetryProtocol
 import com.example.model.TelemetryUiState
 import com.example.model.TempUnit
 import com.example.model.ThemeMode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -78,6 +85,11 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
             initialValue = emptyList(),
         )
 
+    val hostStatuses: StateFlow<Map<String, HostConnectionStatus>> = repository.hostStatuses
+
+    private val _isProbingConnections = MutableStateFlow(false)
+    val isProbingConnections: StateFlow<Boolean> = _isProbingConnections.asStateFlow()
+
     private val _telemetryState = MutableStateFlow<TelemetryUiState>(TelemetryUiState.Loading)
     val telemetryState: StateFlow<TelemetryUiState> = _telemetryState.asStateFlow()
 
@@ -88,6 +100,7 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
     val connectionTestState: StateFlow<ConnectionTestState> = _connectionTestState.asStateFlow()
 
     private var pollingJob: Job? = null
+    private var connectionProbeJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -95,6 +108,35 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
                 Triple(host, prefs.refreshIntervalSec, paused)
             }.collect { (host, intervalSec, paused) ->
                 restartPollingLoop(host, intervalSec, paused)
+            }
+        }
+        viewModelScope.launch {
+            remoteHosts.collect { hosts ->
+                probeHostsInternal(hosts)
+            }
+        }
+    }
+
+    fun refreshConnectionStatuses() {
+        probeHostsInternal(remoteHosts.value)
+    }
+
+    private fun probeHostsInternal(hosts: List<ComputerHost>) {
+        connectionProbeJob?.cancel()
+        if (hosts.isEmpty()) {
+            _isProbingConnections.value = false
+            return
+        }
+        connectionProbeJob = viewModelScope.launch {
+            _isProbingConnections.value = true
+            try {
+                coroutineScope {
+                    hosts.map { host ->
+                        async { repository.probeHostStatus(host) }
+                    }.awaitAll()
+                }
+            } finally {
+                _isProbingConnections.value = false
             }
         }
     }
@@ -167,23 +209,60 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
         useHttps: Boolean,
         protocol: TelemetryProtocol,
         apiToken: String,
+        localHost: String = "",
+        tailscaleHost: String = "",
+        routeMode: RouteMode = RouteMode.AUTO_LOCAL_FIRST,
+        sshUser: String = "",
+        sshPort: Int = 22,
+        remoteDesktopProtocol: RemoteDesktopProtocol = RemoteDesktopProtocol.NONE,
+        remoteDesktopPort: Int? = null,
+        webAppUrl: String = "",
+        platform: DevicePlatform = DevicePlatform.UNKNOWN,
         selectImmediately: Boolean = true,
     ) {
         val id = existingId ?: UUID.randomUUID().toString()
+        val cleanLocal = localHost.trim()
+        val cleanTailscale = tailscaleHost.trim()
+        val effectiveHost = hostAddress.trim().ifBlank {
+            cleanLocal.ifBlank { cleanTailscale }
+        }
+        val existing = existingId?.let { targetId -> remoteHosts.value.firstOrNull { it.id == targetId } }
         val host = ComputerHost(
             id = id,
-            name = name.trim().ifBlank { hostAddress.trim() },
-            host = hostAddress.trim(),
+            name = name.trim().ifBlank { effectiveHost },
+            host = effectiveHost,
             port = port.coerceIn(1, 65535),
             useHttps = useHttps,
             protocol = protocol,
             apiToken = apiToken.trim(),
             isLocal = false,
+            lastSeenEpochMs = existing?.lastSeenEpochMs ?: 0L,
+            lastKnownOs = existing?.lastKnownOs ?: "",
+            lastKnownCpu = existing?.lastKnownCpu ?: "",
+            localHost = cleanLocal.ifBlank { if (cleanTailscale.isBlank()) effectiveHost else "" },
+            tailscaleHost = cleanTailscale,
+            routeMode = routeMode,
+            sshUser = sshUser.trim(),
+            sshPort = sshPort.coerceIn(1, 65535),
+            remoteDesktopProtocol = remoteDesktopProtocol,
+            remoteDesktopPort = remoteDesktopPort?.takeIf { it in 1..65535 },
+            webAppUrl = webAppUrl.trim(),
+            platform = platform,
         )
         viewModelScope.launch {
             repository.saveHost(host)
             if (selectImmediately) {
                 repository.setActiveHostId(id)
+            }
+        }
+    }
+
+    fun updateHostRouteMode(hostId: String, routeMode: RouteMode) {
+        viewModelScope.launch {
+            repository.updateHostRouteMode(hostId, routeMode)
+            val updated = remoteHosts.value.firstOrNull { it.id == hostId }?.copy(routeMode = routeMode)
+            if (updated != null) {
+                repository.probeHostStatus(updated)
             }
         }
     }
@@ -203,15 +282,24 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
         useHttps: Boolean,
         protocol: TelemetryProtocol,
         apiToken: String,
+        localHost: String = "",
+        tailscaleHost: String = "",
+        routeMode: RouteMode = RouteMode.AUTO_LOCAL_FIRST,
     ) {
+        val cleanLocal = localHost.trim()
+        val cleanTailscale = tailscaleHost.trim()
+        val effectiveHost = hostAddress.trim().ifBlank { cleanLocal.ifBlank { cleanTailscale } }
         val tempHost = ComputerHost(
             id = "probe",
-            name = hostAddress.trim(),
-            host = hostAddress.trim(),
+            name = effectiveHost,
+            host = effectiveHost,
             port = port.coerceIn(1, 65535),
             useHttps = useHttps,
             protocol = protocol,
             apiToken = apiToken.trim(),
+            localHost = cleanLocal,
+            tailscaleHost = cleanTailscale,
+            routeMode = routeMode,
         )
         _connectionTestState.value = ConnectionTestState.Testing
         viewModelScope.launch {
