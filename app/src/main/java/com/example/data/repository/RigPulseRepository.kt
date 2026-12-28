@@ -51,6 +51,9 @@ class RigPulseRepository(
     )
     val hostStatuses: StateFlow<Map<String, HostConnectionStatus>> = _hostStatuses.asStateFlow()
 
+    private val _latestSnapshots = MutableStateFlow<Map<String, SystemTelemetrySnapshot>>(emptyMap())
+    val latestSnapshots: StateFlow<Map<String, SystemTelemetrySnapshot>> = _latestSnapshots.asStateFlow()
+
     fun observeHistory(hostId: String, limit: Int = 50): Flow<List<HistoryPoint>> =
         sampleDao.observeRecentSamples(hostId, limit).map { rows ->
             rows.asReversed().map { it.toDomain() }
@@ -61,6 +64,7 @@ class RigPulseRepository(
             val result = runCatching { localProvider.sample() }
             result.onSuccess { snapshot ->
                 recordSampleAndMetadata(host, snapshot)
+                _latestSnapshots.update { current -> current + (host.id to snapshot) }
                 updateHostStatus(
                     hostId = host.id,
                     status = HostConnectionStatus(
@@ -109,6 +113,7 @@ class RigPulseRepository(
         result.fold(
             onSuccess = { snapshot ->
                 recordSampleAndMetadata(host, snapshot)
+                _latestSnapshots.update { current -> current + (host.id to snapshot) }
                 updateHostStatus(
                     hostId = host.id,
                     status = HostConnectionStatus(
@@ -176,7 +181,8 @@ class RigPulseRepository(
                 cpuPercent = snapshot.cpu.usagePercent,
                 ramPercent = snapshot.memory.usagePercent,
                 gpuPercent = snapshot.gpu?.usagePercent,
-                cpuTempC = snapshot.cpu.temperatureC ?: snapshot.gpu?.temperatureC,
+                cpuTempC = snapshot.cpuTempC ?: snapshot.cpu.temperatureC,
+                batteryTempC = snapshot.batteryTempC,
                 netRxKbps = (snapshot.network?.rxBytesPerSec ?: 0L) / 1024f,
                 netTxKbps = (snapshot.network?.txBytesPerSec ?: 0L) / 1024f,
             ),
@@ -237,6 +243,7 @@ class RigPulseRepository(
         hostDao.deleteHostById(hostId)
         sampleDao.clearForHost(hostId)
         _hostStatuses.update { current -> current - hostId }
+        _latestSnapshots.update { current -> current - hostId }
     }
 
     suspend fun clearAllHistory() {

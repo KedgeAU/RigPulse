@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -53,6 +54,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -66,6 +68,8 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
@@ -73,28 +77,38 @@ import com.example.R
 import com.example.model.AppPreferences
 import com.example.model.ComputerHost
 import com.example.model.CpuStats
+import com.example.model.DevicePlatform
 import com.example.model.GpuStats
 import com.example.model.HistoryPoint
+import com.example.model.HostConnectionStatus
 import com.example.model.MemoryStats
 import com.example.model.NetworkStats
 import com.example.model.ProcessInfo
+import com.example.model.RouteMode
 import com.example.model.StorageVolume
 import com.example.model.SystemTelemetrySnapshot
 import com.example.model.TelemetryUiState
 import com.example.ui.components.CircularArcGauge
+import com.example.ui.components.DeviceArtworkThumbnail
 import com.example.ui.components.LiveSparklineChart
 import com.example.ui.components.MetricPill
 import com.example.ui.components.SegmentedTelemetryBar
 import com.example.ui.components.StatusLedBadge
 import com.example.ui.components.TelemetryCard
+import com.example.ui.components.resolveDeviceAccentColor
 import com.example.ui.theme.LocalTelemetryColors
 import com.example.ui.theme.MonoMetricMedium
 import com.example.ui.theme.MonoMetricSmall
+import com.example.ui.theme.StormAmberWarning
 import com.example.ui.theme.StormBgDeep
+import com.example.ui.theme.StormCoralError
+import com.example.ui.theme.StormGreenHealthy
 import com.example.ui.theme.StormTextBody
+import com.example.ui.theme.StormTextMuted
 import com.example.ui.theme.StormTextPrimary
 import com.example.ui.theme.TelemetryColors
 import com.example.util.TelemetryFormatters
+import com.example.util.TempSeverity
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -103,6 +117,8 @@ import kotlin.math.roundToInt
 fun DashboardScreen(
     allHosts: List<ComputerHost>,
     activeHost: ComputerHost,
+    hostStatuses: Map<String, HostConnectionStatus>,
+    latestSnapshots: Map<String, SystemTelemetrySnapshot>,
     telemetryState: TelemetryUiState,
     history: List<HistoryPoint>,
     preferences: AppPreferences,
@@ -111,19 +127,32 @@ fun DashboardScreen(
     onTogglePause: () -> Unit,
     onRefreshNow: () -> Unit,
     onOpenAddComputer: () -> Unit,
+    onEditComputer: (ComputerHost) -> Unit,
+    onUpdateRouteMode: (hostId: String, routeMode: RouteMode) -> Unit,
+    onShowMessage: (String) -> Unit,
     onOpenSetupGuide: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var quickActionHostId by remember { mutableStateOf<String?>(null) }
+    val quickActionHost = remember(quickActionHostId, allHosts) {
+        quickActionHostId?.let { id -> allHosts.firstOrNull { it.id == id } }
+    }
+
     BoxWithConstraints(
         modifier = modifier.fillMaxSize(),
         contentAlignment = Alignment.TopCenter,
     ) {
         val isWide = maxWidth >= 680.dp
+        val fleetColumns = when {
+            maxWidth >= 840.dp -> 3
+            maxWidth >= 520.dp -> 2
+            else -> 1
+        }
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .widthIn(max = 980.dp),
+                .widthIn(max = 1040.dp),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
@@ -134,6 +163,20 @@ fun DashboardScreen(
                     onSelectHost = onSelectHost,
                     onAddComputer = onOpenAddComputer,
                 )
+            }
+
+            if (allHosts.isNotEmpty()) {
+                item(key = "fleet_quick_glance_grid") {
+                    FleetQuickGlanceGrid(
+                        hosts = allHosts,
+                        activeHostId = activeHost.id,
+                        hostStatuses = hostStatuses,
+                        latestSnapshots = latestSnapshots,
+                        preferences = preferences,
+                        columns = fleetColumns,
+                        onCardClick = { host -> quickActionHostId = host.id },
+                    )
+                }
             }
 
             when (telemetryState) {
@@ -264,6 +307,253 @@ fun DashboardScreen(
                 Spacer(modifier = Modifier.height(12.dp))
             }
         }
+    }
+
+    if (quickActionHost != null) {
+        DeviceQuickActionsSheet(
+            host = quickActionHost,
+            status = hostStatuses[quickActionHost.id],
+            onOpenTelemetry = {
+                val id = quickActionHost.id
+                quickActionHostId = null
+                onSelectHost(id)
+            },
+            onEditHost = {
+                val hostToEdit = quickActionHost
+                quickActionHostId = null
+                onEditComputer(hostToEdit)
+            },
+            onSelectRouteMode = { mode ->
+                onUpdateRouteMode(quickActionHost.id, mode)
+            },
+            onShowMessage = onShowMessage,
+            onDismiss = { quickActionHostId = null },
+        )
+    }
+}
+
+@Composable
+private fun FleetQuickGlanceGrid(
+    hosts: List<ComputerHost>,
+    activeHostId: String,
+    hostStatuses: Map<String, HostConnectionStatus>,
+    latestSnapshots: Map<String, SystemTelemetrySnapshot>,
+    preferences: AppPreferences,
+    columns: Int,
+    onCardClick: (ComputerHost) -> Unit,
+) {
+    val rows = remember(hosts, columns) { hosts.chunked(columns) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag("fleet_comparison_grid"),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        rows.forEach { rowHosts ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                rowHosts.forEach { host ->
+                    DeviceComparisonCard(
+                        host = host,
+                        isSelected = host.id == activeHostId,
+                        status = hostStatuses[host.id],
+                        snapshot = latestSnapshots[host.id],
+                        preferences = preferences,
+                        onClick = { onCardClick(host) },
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                repeat(columns - rowHosts.size) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceComparisonCard(
+    host: ComputerHost,
+    isSelected: Boolean,
+    status: HostConnectionStatus?,
+    snapshot: SystemTelemetrySnapshot?,
+    preferences: AppPreferences,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val telemetryColors = LocalTelemetryColors.current
+    val platform = host.resolvedPlatform
+    val osTag = when {
+        platform != DevicePlatform.UNKNOWN -> platform.displayName
+        snapshot?.specs?.osName?.isNotBlank() == true -> snapshot.specs.osName.substringBefore(" ")
+        else -> "Host"
+    }
+    val platformAccent = resolveDeviceAccentColor(platform)
+
+    val isOnline = if (host.isLocal) true else (status?.isOnline == true || snapshot != null)
+    val statusDotColor = if (isOnline) StormGreenHealthy else StormCoralError
+    val statusText = when {
+        host.isLocal -> "Local"
+        isOnline -> "Online"
+        else -> "Offline"
+    }
+
+    val freeRamText = TelemetryFormatters.formatFreeRam(snapshot?.memory?.availableBytes)
+    val freeCpuText = TelemetryFormatters.formatFreeCpuPercent(snapshot?.cpu?.usagePercent)
+    val resolvedTemp = TelemetryFormatters.resolveTemperature(
+        cpuTempC = snapshot?.cpuTempC ?: snapshot?.cpu?.temperatureC,
+        batteryTempC = snapshot?.batteryTempC,
+        tempUnit = preferences.tempUnit,
+    )
+    val tempColor = when (resolvedTemp.severity) {
+        TempSeverity.HEALTHY -> StormGreenHealthy
+        TempSeverity.WARNING -> StormAmberWarning
+        TempSeverity.CRITICAL -> StormCoralError
+        TempSeverity.NONE -> StormTextMuted
+    }
+
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .testTag("comparison_card_${host.id}")
+            .semantics {
+                contentDescription = "${host.name}, $osTag, $statusText. Free RAM $freeRamText, Free CPU $freeCpuText, Temp ${resolvedTemp.formatted}"
+            },
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surface,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else telemetryColors.cardBorder,
+        ),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            // Card Header: Artwork thumbnail, device name, OS tag, and online/offline status dot
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                DeviceArtworkThumbnail(
+                    host = host,
+                    size = 44.dp,
+                    cornerRadius = 12.dp,
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = if (host.isLocal) stringResource(R.string.local_device_title) else host.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Surface(
+                            shape = RoundedCornerShape(6.dp),
+                            color = platformAccent.copy(alpha = 0.14f),
+                            border = BorderStroke(1.dp, platformAccent.copy(alpha = 0.35f)),
+                        ) {
+                            Text(
+                                text = osTag,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = platformAccent,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                maxLines = 1,
+                            )
+                        }
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .background(statusDotColor, CircleShape),
+                            )
+                            Text(
+                                text = statusText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = statusDotColor,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+
+            HorizontalDivider(thickness = 1.dp, color = telemetryColors.cardBorder)
+
+            // 3 Crisp Tabular JetBrains Mono Metrics: FREE RAM | FREE CPU | TEMP
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ComparisonMetricCell(
+                    value = freeRamText,
+                    label = "FREE RAM",
+                    valueColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                ComparisonMetricCell(
+                    value = freeCpuText,
+                    label = "FREE CPU",
+                    valueColor = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                ComparisonMetricCell(
+                    value = resolvedTemp.formatted,
+                    label = "TEMP",
+                    valueColor = tempColor,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ComparisonMetricCell(
+    value: String,
+    label: String,
+    valueColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(
+            text = value,
+            style = MonoMetricMedium,
+            color = valueColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

@@ -80,20 +80,15 @@
     <string name="field_platform">Platform</string>
     <string name="field_ssh_user">SSH User (Optional)</string>
     <string name="field_ssh_port">SSH Port</string>
-    <string name="field_remote_desktop">Screen Sharing / Remote Desktop</string>
-    <string name="field_remote_desktop_port">Remote Desktop Port (Optional)</string>
     <string name="field_web_app_url">Web App / Hub URL (Optional)</string>
     <string name="agent_script_copied">Python agent script copied to clipboard</string>
 
     <!-- Connections & Quick Actions -->
     <string name="connections_title">Connections</string>
-    <string name="connections_subtitle">Quick launch SSH, Remote Desktop, Web Hubs &amp; Telemetry</string>
+    <string name="connections_subtitle">Quick launch SSH, Web Hubs &amp; Telemetry</string>
     <string name="connections_empty_title">Add Remote Devices</string>
-    <string name="connections_empty_body">Configure LAN and Tailscale routes with one-tap SSH, VNC/RDP, and Web Hub quick actions.</string>
+    <string name="connections_empty_body">Configure LAN and Tailscale routes with one-tap SSH, Web Hub, and Telemetry quick actions.</string>
     <string name="quick_action_ssh">SSH Terminal</string>
-    <string name="quick_action_vnc">Screen Sharing (VNC)</string>
-    <string name="quick_action_rdp">Remote Desktop (RDP)</string>
-    <string name="quick_action_remote_desktop">Screen Sharing / Remote Desktop</string>
     <string name="quick_action_web_app">Open Web App / Hub</string>
     <string name="quick_action_telemetry">Open Telemetry</string>
     <string name="route_selector_label">Active Route Mode</string>

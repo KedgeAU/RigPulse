@@ -160,10 +160,19 @@ class RemotePcTelemetryClient(
     // -------------------------------------------------------------------------
     private fun fetchRigPulseAgent(host: ComputerHost): SystemTelemetrySnapshot {
         val (body, latencyMs) = executeGet(host, "/stats")
+        return parseRigPulseAgentJson(host = host, body = body, latencyMs = latencyMs)
+    }
+
+    internal fun parseRigPulseAgentJson(
+        host: ComputerHost,
+        body: String,
+        latencyMs: Long = 1L,
+    ): SystemTelemetrySnapshot {
         val root = JSONObject(body)
         val sys = root.optJSONObject("system") ?: JSONObject()
         val cpuObj = root.optJSONObject("cpu") ?: JSONObject()
         val memObj = root.optJSONObject("memory") ?: JSONObject()
+        val batteryObj = root.optJSONObject("battery")
 
         val perCore = mutableListOf<Float>()
         val perCoreArr = cpuObj.optJSONArray("per_core")
@@ -173,6 +182,13 @@ class RemotePcTelemetryClient(
             }
         }
 
+        val cpuTempC = cpuObj.optNullableFloat("temp_c")
+            ?: root.optNullableFloat("cpuTempC")
+            ?: root.optNullableFloat("cpu_temp_c")
+        val batteryTempC = batteryObj?.optNullableFloat("temp_c")
+            ?: root.optNullableFloat("batteryTempC")
+            ?: root.optNullableFloat("battery_temp_c")
+
         val cpu = CpuStats(
             modelName = cpuObj.optString("model", "Unknown CPU"),
             usagePercent = cpuObj.optDouble("usage_percent", 0.0).toFloat().coerceIn(0f, 100f),
@@ -180,7 +196,7 @@ class RemotePcTelemetryClient(
             logicalCores = cpuObj.optInt("logical_cores", perCore.size.coerceAtLeast(1)),
             currentClockMhz = cpuObj.optNullableFloat("freq_mhz"),
             maxClockMhz = cpuObj.optNullableFloat("max_freq_mhz"),
-            temperatureC = cpuObj.optNullableFloat("temp_c"),
+            temperatureC = cpuTempC,
             powerWatts = cpuObj.optNullableFloat("power_watts"),
             perCoreUsage = perCore,
             architecture = sys.optString("arch", ""),
@@ -294,6 +310,8 @@ class RemotePcTelemetryClient(
             network = network,
             sensors = sensors,
             topProcesses = processes,
+            cpuTempC = cpuTempC,
+            batteryTempC = batteryTempC,
         )
     }
 
@@ -324,6 +342,7 @@ class RemotePcTelemetryClient(
 
         val sensors = mutableListOf<SensorReading>()
         var cpuTempC: Float? = null
+        var batteryTempC: Float? = null
         val sensorsArr = root.optJSONArray("sensors")
         if (sensorsArr != null) {
             for (i in 0 until sensorsArr.length()) {
@@ -334,6 +353,9 @@ class RemotePcTelemetryClient(
                 if (!value.isNaN()) {
                     if (cpuTempC == null && (label.contains("cpu", true) || label.contains("package", true) || label.contains("core", true)) && unit.contains("C", true)) {
                         cpuTempC = value.toFloat()
+                    }
+                    if (batteryTempC == null && label.contains("batt", true) && unit.contains("C", true)) {
+                        batteryTempC = value.toFloat()
                     }
                     val formatted = if (unit.isNotBlank()) String.format("%.1f %s", value, unit) else String.format("%.1f", value)
                     sensors.add(
@@ -464,6 +486,8 @@ class RemotePcTelemetryClient(
             network = network,
             sensors = sensors.take(16),
             topProcesses = processes,
+            cpuTempC = cpuTempC,
+            batteryTempC = batteryTempC,
         )
     }
 

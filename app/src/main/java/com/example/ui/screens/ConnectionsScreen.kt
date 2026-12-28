@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ScreenShare
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Computer
@@ -73,8 +72,8 @@ import com.example.model.ActiveRoute
 import com.example.model.ComputerHost
 import com.example.model.DevicePlatform
 import com.example.model.HostConnectionStatus
-import com.example.model.RemoteDesktopProtocol
 import com.example.model.RouteMode
+import com.example.ui.components.DeviceArtworkThumbnail
 import com.example.ui.components.TelemetryCard
 import com.example.ui.theme.LocalTelemetryColors
 import com.example.ui.theme.MonoMetricSmall
@@ -325,19 +324,11 @@ private fun ConnectionDeviceCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = accentColor.copy(alpha = 0.16f),
-                ) {
-                    Icon(
-                        imageVector = platformIcon,
-                        contentDescription = platform.displayName,
-                        tint = accentColor,
-                        modifier = Modifier
-                            .padding(8.dp)
-                            .size(20.dp),
-                    )
-                }
+                DeviceArtworkThumbnail(
+                    host = host,
+                    size = 40.dp,
+                    cornerRadius = 10.dp,
+                )
                 RoutePill(activeRoute = activeRoute)
             }
 
@@ -432,14 +423,6 @@ fun DeviceQuickActionsSheet(
         )
     } else null
 
-    val remoteDesktopUri = if (!host.isLocal) {
-        QuickActionUriBuilder.buildRemoteDesktopUri(
-            protocol = host.remoteDesktopProtocol,
-            host = resolvedAddress,
-            port = host.remoteDesktopPort,
-        )
-    } else null
-
     val webAppUri = QuickActionUriBuilder.buildWebAppUri(host.webAppUrl)
 
     ModalBottomSheet(
@@ -463,19 +446,11 @@ fun DeviceQuickActionsSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = accentColor.copy(alpha = 0.16f),
-                ) {
-                    Icon(
-                        imageVector = platformIcon,
-                        contentDescription = platform.displayName,
-                        tint = accentColor,
-                        modifier = Modifier
-                            .padding(12.dp)
-                            .size(24.dp),
-                    )
-                }
+                DeviceArtworkThumbnail(
+                    host = host,
+                    size = 48.dp,
+                    cornerRadius = 12.dp,
+                )
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -547,34 +522,6 @@ fun DeviceQuickActionsSheet(
                             sshUri?.let { uri ->
                                 QuickActionUriBuilder.launchUri(context, uri, "SSH")
                                     .onFailure { err -> onShowMessage(err.message ?: "No SSH app installed") }
-                            }
-                        },
-                    )
-
-                    val rdTitle = when (host.remoteDesktopProtocol) {
-                        RemoteDesktopProtocol.VNC -> stringResource(R.string.quick_action_vnc)
-                        RemoteDesktopProtocol.RDP -> stringResource(R.string.quick_action_rdp)
-                        RemoteDesktopProtocol.NONE -> stringResource(R.string.quick_action_remote_desktop)
-                    }
-                    QuickActionRow(
-                        icon = Icons.AutoMirrored.Filled.ScreenShare,
-                        accentColor = StormPurpleMac,
-                        title = rdTitle,
-                        subtitle = remoteDesktopUri ?: "Not configured — tap to set VNC or RDP",
-                        enabled = true,
-                        isPlaceholderAction = remoteDesktopUri == null,
-                        testTag = "quick_action_remote_desktop",
-                        onClick = {
-                            if (remoteDesktopUri != null) {
-                                QuickActionUriBuilder.launchUri(
-                                    context,
-                                    remoteDesktopUri,
-                                    host.remoteDesktopProtocol.displayName,
-                                ).onFailure { err ->
-                                    onShowMessage(err.message ?: "No Remote Desktop app installed")
-                                }
-                            } else {
-                                onEditHost()
                             }
                         },
                     )

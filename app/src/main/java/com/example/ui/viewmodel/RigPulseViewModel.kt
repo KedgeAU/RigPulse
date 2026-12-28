@@ -14,8 +14,8 @@ import com.example.model.ConnectionTestState
 import com.example.model.DevicePlatform
 import com.example.model.HistoryPoint
 import com.example.model.HostConnectionStatus
-import com.example.model.RemoteDesktopProtocol
 import com.example.model.RouteMode
+import com.example.model.SystemTelemetrySnapshot
 import com.example.model.TelemetryProtocol
 import com.example.model.TelemetryUiState
 import com.example.model.TempUnit
@@ -86,6 +86,7 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
         )
 
     val hostStatuses: StateFlow<Map<String, HostConnectionStatus>> = repository.hostStatuses
+    val latestSnapshots: StateFlow<Map<String, SystemTelemetrySnapshot>> = repository.latestSnapshots
 
     private val _isProbingConnections = MutableStateFlow(false)
     val isProbingConnections: StateFlow<Boolean> = _isProbingConnections.asStateFlow()
@@ -100,6 +101,7 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
     val connectionTestState: StateFlow<ConnectionTestState> = _connectionTestState.asStateFlow()
 
     private var pollingJob: Job? = null
+    private var fleetPollingJob: Job? = null
     private var connectionProbeJob: Job? = null
 
     init {
@@ -108,6 +110,13 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
                 Triple(host, prefs.refreshIntervalSec, paused)
             }.collect { (host, intervalSec, paused) ->
                 restartPollingLoop(host, intervalSec, paused)
+            }
+        }
+        viewModelScope.launch {
+            combine(allHosts, preferences, _isPollingPaused) { hosts, prefs, paused ->
+                Triple(hosts, prefs.refreshIntervalSec, paused)
+            }.collect { (hosts, intervalSec, paused) ->
+                restartFleetPollingLoop(hosts, intervalSec, paused)
             }
         }
         viewModelScope.launch {
@@ -185,9 +194,33 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
         )
     }
 
+    private fun restartFleetPollingLoop(hosts: List<ComputerHost>, intervalSec: Int, paused: Boolean) {
+        fleetPollingJob?.cancel()
+        if (paused || hosts.isEmpty()) return
+        val fleetIntervalMs = (intervalSec.coerceAtLeast(2) * 2L).coerceAtLeast(5L) * 1000L
+        fleetPollingJob = viewModelScope.launch {
+            while (isActive) {
+                pollFleetSnapshotsInternal(hosts)
+                delay(fleetIntervalMs)
+            }
+        }
+    }
+
+    private suspend fun pollFleetSnapshotsInternal(hosts: List<ComputerHost>) {
+        val currentActiveId = activeHost.value.id
+        val otherHosts = hosts.filter { it.id != currentActiveId }
+        if (otherHosts.isEmpty()) return
+        coroutineScope {
+            otherHosts.map { host ->
+                async { repository.pollHost(host) }
+            }.awaitAll()
+        }
+    }
+
     fun refreshNow() {
         viewModelScope.launch {
             pollOnceInternal(activeHost.value)
+            pollFleetSnapshotsInternal(allHosts.value)
         }
     }
 
@@ -214,8 +247,6 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
         routeMode: RouteMode = RouteMode.AUTO_LOCAL_FIRST,
         sshUser: String = "",
         sshPort: Int = 22,
-        remoteDesktopProtocol: RemoteDesktopProtocol = RemoteDesktopProtocol.NONE,
-        remoteDesktopPort: Int? = null,
         webAppUrl: String = "",
         platform: DevicePlatform = DevicePlatform.UNKNOWN,
         selectImmediately: Boolean = true,
@@ -244,8 +275,6 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
             routeMode = routeMode,
             sshUser = sshUser.trim(),
             sshPort = sshPort.coerceIn(1, 65535),
-            remoteDesktopProtocol = remoteDesktopProtocol,
-            remoteDesktopPort = remoteDesktopPort?.takeIf { it in 1..65535 },
             webAppUrl = webAppUrl.trim(),
             platform = platform,
         )

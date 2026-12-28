@@ -5,11 +5,10 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.example.data.telemetry.HostRouteResolver
-import com.example.model.RemoteDesktopProtocol
 
 /**
  * Pure URI and Android Intent builders for per-device Quick Actions
- * (SSH, VNC, RDP, and Web App / Hub).
+ * (SSH and Web App / Hub).
  */
 object QuickActionUriBuilder {
 
@@ -25,21 +24,6 @@ object QuickActionUriBuilder {
             "ssh://$cleanUser@$cleanHost:$cleanPort"
         } else {
             "ssh://$cleanHost:$cleanPort"
-        }
-    }
-
-    fun buildRemoteDesktopUri(
-        protocol: RemoteDesktopProtocol,
-        host: String,
-        port: Int? = null,
-    ): String? {
-        if (protocol == RemoteDesktopProtocol.NONE) return null
-        val cleanHost = formatHostForUri(host) ?: return null
-        val resolvedPort = (port?.takeIf { it in 1..65535 }) ?: protocol.defaultPort
-        return when (protocol) {
-            RemoteDesktopProtocol.VNC -> "vnc://$cleanHost:$resolvedPort"
-            RemoteDesktopProtocol.RDP -> "rdp://full%20address=s:$cleanHost:$resolvedPort"
-            RemoteDesktopProtocol.NONE -> null
         }
     }
 

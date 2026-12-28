@@ -1,7 +1,6 @@
 package com.example
 
 import android.content.Intent
-import com.example.model.RemoteDesktopProtocol
 import com.example.util.QuickActionUriBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -33,49 +32,6 @@ class QuickActionUriBuilderTest {
     }
 
     @Test
-    fun `buildRemoteDesktopUri builds VNC and RDP URIs with default and custom ports`() {
-        assertEquals(
-            "vnc://192.0.2.10:5900",
-            QuickActionUriBuilder.buildRemoteDesktopUri(
-                protocol = RemoteDesktopProtocol.VNC,
-                host = "192.0.2.10",
-                port = null,
-            ),
-        )
-        assertEquals(
-            "vnc://workstation.example.ts.net:5901",
-            QuickActionUriBuilder.buildRemoteDesktopUri(
-                protocol = RemoteDesktopProtocol.VNC,
-                host = "workstation.example.ts.net",
-                port = 5901,
-            ),
-        )
-        assertEquals(
-            "rdp://full%20address=s:192.0.2.10:3389",
-            QuickActionUriBuilder.buildRemoteDesktopUri(
-                protocol = RemoteDesktopProtocol.RDP,
-                host = "192.0.2.10",
-                port = null,
-            ),
-        )
-        assertEquals(
-            "rdp://full%20address=s:workstation.example.ts.net:13389",
-            QuickActionUriBuilder.buildRemoteDesktopUri(
-                protocol = RemoteDesktopProtocol.RDP,
-                host = "workstation.example.ts.net",
-                port = 13389,
-            ),
-        )
-        assertNull(
-            QuickActionUriBuilder.buildRemoteDesktopUri(
-                protocol = RemoteDesktopProtocol.NONE,
-                host = "192.0.2.10",
-                port = 5900,
-            ),
-        )
-    }
-
-    @Test
     fun `buildWebAppUri normalizes scheme and rejects blanks`() {
         assertEquals(
             "https://hub.example.ts.net",
@@ -94,15 +50,15 @@ class QuickActionUriBuilderTest {
 
     @Test
     fun `buildViewIntent sets ACTION_VIEW data URI and NEW_TASK flag`() {
-        val uriString = QuickActionUriBuilder.buildRemoteDesktopUri(
-            protocol = RemoteDesktopProtocol.RDP,
+        val uriString = QuickActionUriBuilder.buildSshUri(
             host = "192.0.2.10",
-            port = 3389,
+            user = "operator",
+            port = 22,
         )!!
         val intent = QuickActionUriBuilder.buildViewIntent(uriString)
 
         assertEquals(Intent.ACTION_VIEW, intent.action)
-        assertEquals("rdp://full%20address=s:192.0.2.10:3389", intent.dataString)
+        assertEquals("ssh://operator@192.0.2.10:22", intent.dataString)
         assertTrue((intent.flags and Intent.FLAG_ACTIVITY_NEW_TASK) != 0)
     }
 }

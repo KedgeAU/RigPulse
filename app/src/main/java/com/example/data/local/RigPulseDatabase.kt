@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [ComputerHostEntity::class, TelemetrySampleEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class RigPulseDatabase : RoomDatabase() {
@@ -36,6 +36,12 @@ abstract class RigPulseDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3: Migration = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE telemetry_samples ADD COLUMN batteryTempC REAL DEFAULT NULL")
+            }
+        }
+
         fun getInstance(context: Context): RigPulseDatabase =
             INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -43,7 +49,7 @@ abstract class RigPulseDatabase : RoomDatabase() {
                     RigPulseDatabase::class.java,
                     "rigpulse_telemetry.db",
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

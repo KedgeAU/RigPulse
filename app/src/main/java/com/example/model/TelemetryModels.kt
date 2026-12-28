@@ -87,17 +87,6 @@ enum class ActiveRoute(val label: String) {
     LOCAL_DEVICE("Local");
 }
 
-enum class RemoteDesktopProtocol(val displayName: String, val defaultPort: Int) {
-    NONE("None", 0),
-    VNC("VNC", 5900),
-    RDP("RDP", 3389);
-
-    companion object {
-        fun fromName(value: String): RemoteDesktopProtocol =
-            entries.firstOrNull { it.name == value } ?: NONE
-    }
-}
-
 enum class DevicePlatform(val displayName: String) {
     UNKNOWN("Auto"),
     WINDOWS("Windows"),
@@ -136,8 +125,6 @@ data class ComputerHost(
     val routeMode: RouteMode = RouteMode.AUTO_LOCAL_FIRST,
     val sshUser: String = "",
     val sshPort: Int = 22,
-    val remoteDesktopProtocol: RemoteDesktopProtocol = RemoteDesktopProtocol.NONE,
-    val remoteDesktopPort: Int? = null,
     val webAppUrl: String = "",
     val platform: DevicePlatform = DevicePlatform.UNKNOWN,
 ) {
@@ -292,6 +279,8 @@ data class SystemTelemetrySnapshot(
     val network: NetworkStats? = null,
     val sensors: List<SensorReading> = emptyList(),
     val topProcesses: List<ProcessInfo> = emptyList(),
+    val cpuTempC: Float? = cpu.temperatureC,
+    val batteryTempC: Float? = null,
 )
 
 data class HistoryPoint(
@@ -300,6 +289,7 @@ data class HistoryPoint(
     val ramPercent: Float,
     val gpuPercent: Float?,
     val cpuTempC: Float?,
+    val batteryTempC: Float? = null,
     val netRxKbps: Float,
     val netTxKbps: Float,
 )

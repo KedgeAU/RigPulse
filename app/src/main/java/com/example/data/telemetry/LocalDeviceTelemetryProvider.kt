@@ -88,6 +88,8 @@ class LocalDeviceTelemetryProvider(private val context: Context) {
             network = network,
             sensors = batteryAndSensors.sensors,
             topProcesses = emptyList(),
+            cpuTempC = cpu.temperatureC,
+            batteryTempC = batteryAndSensors.batteryTempC,
         )
     }
 

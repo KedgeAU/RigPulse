@@ -78,7 +78,6 @@ import com.example.data.telemetry.CompanionScriptProvider
 import com.example.model.ComputerHost
 import com.example.model.ConnectionTestState
 import com.example.model.DevicePlatform
-import com.example.model.RemoteDesktopProtocol
 import com.example.model.RouteMode
 import com.example.model.TelemetryProtocol
 import com.example.ui.components.StatusLedBadge
@@ -98,8 +97,6 @@ data class HostFormSubmission(
     val routeMode: RouteMode,
     val sshUser: String,
     val sshPort: Int,
-    val remoteDesktopProtocol: RemoteDesktopProtocol,
-    val remoteDesktopPort: Int?,
     val webAppUrl: String,
     val platform: DevicePlatform,
 )
@@ -490,17 +487,10 @@ fun AddEditHostSheet(
     var sshPortText by rememberSaveable(editingHost?.id) {
         mutableStateOf((editingHost?.sshPort ?: 22).toString())
     }
-    var remoteDesktopProtocol by rememberSaveable(editingHost?.id) {
-        mutableStateOf(editingHost?.remoteDesktopProtocol ?: RemoteDesktopProtocol.NONE)
-    }
-    var remoteDesktopPortText by rememberSaveable(editingHost?.id) {
-        mutableStateOf(editingHost?.remoteDesktopPort?.toString() ?: "")
-    }
     var webAppUrl by rememberSaveable(editingHost?.id) { mutableStateOf(editingHost?.webAppUrl ?: "") }
 
     val parsedPort = portText.toIntOrNull()
     val parsedSshPort = sshPortText.toIntOrNull()?.takeIf { it in 1..65535 } ?: 22
-    val parsedRdPort = remoteDesktopPortText.toIntOrNull()?.takeIf { it in 1..65535 }
     val hasRequiredHost = when (routeMode) {
         RouteMode.LOCAL_ONLY -> localHost.trim().isNotBlank()
         RouteMode.TAILSCALE_ONLY -> tailscaleHost.trim().isNotBlank()
@@ -520,8 +510,6 @@ fun AddEditHostSheet(
         routeMode = routeMode,
         sshUser = sshUser.trim(),
         sshPort = parsedSshPort,
-        remoteDesktopProtocol = remoteDesktopProtocol,
-        remoteDesktopPort = parsedRdPort,
         webAppUrl = webAppUrl.trim(),
         platform = platform,
     )
@@ -718,40 +706,6 @@ fun AddEditHostSheet(
                     modifier = Modifier
                         .weight(0.9f)
                         .testTag("host_ssh_port_input"),
-                )
-            }
-
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(
-                    text = stringResource(R.string.field_remote_desktop),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    RemoteDesktopProtocol.entries.forEach { item ->
-                        FilterChip(
-                            selected = remoteDesktopProtocol == item,
-                            onClick = { remoteDesktopProtocol = item },
-                            modifier = Modifier.testTag("rdp_protocol_${item.name.lowercase()}"),
-                            label = { Text(item.displayName) },
-                        )
-                    }
-                }
-            }
-
-            if (remoteDesktopProtocol != RemoteDesktopProtocol.NONE) {
-                OutlinedTextField(
-                    value = remoteDesktopPortText,
-                    onValueChange = { value -> remoteDesktopPortText = value.filter { it.isDigit() }.take(5) },
-                    label = { Text(stringResource(R.string.field_remote_desktop_port)) },
-                    placeholder = { Text(remoteDesktopProtocol.defaultPort.toString()) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("host_rdp_port_input"),
                 )
             }
 

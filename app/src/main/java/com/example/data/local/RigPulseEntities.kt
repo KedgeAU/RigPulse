@@ -7,7 +7,6 @@ import androidx.room.PrimaryKey
 import com.example.model.ComputerHost
 import com.example.model.DevicePlatform
 import com.example.model.HistoryPoint
-import com.example.model.RemoteDesktopProtocol
 import com.example.model.RouteMode
 import com.example.model.TelemetryProtocol
 
@@ -28,7 +27,7 @@ data class ComputerHostEntity(
     @ColumnInfo(defaultValue = "AUTO_LOCAL_FIRST") val routeMode: String = RouteMode.AUTO_LOCAL_FIRST.name,
     @ColumnInfo(defaultValue = "") val sshUser: String = "",
     @ColumnInfo(defaultValue = "22") val sshPort: Int = 22,
-    @ColumnInfo(defaultValue = "NONE") val remoteDesktopProtocol: String = RemoteDesktopProtocol.NONE.name,
+    @ColumnInfo(defaultValue = "NONE") val remoteDesktopProtocol: String = "NONE",
     val remoteDesktopPort: Int? = null,
     @ColumnInfo(defaultValue = "") val webAppUrl: String = "",
     @ColumnInfo(defaultValue = "UNKNOWN") val platform: String = DevicePlatform.UNKNOWN.name,
@@ -50,8 +49,6 @@ data class ComputerHostEntity(
         routeMode = RouteMode.fromName(routeMode),
         sshUser = sshUser,
         sshPort = sshPort,
-        remoteDesktopProtocol = RemoteDesktopProtocol.fromName(remoteDesktopProtocol),
-        remoteDesktopPort = remoteDesktopPort,
         webAppUrl = webAppUrl,
         platform = DevicePlatform.fromName(platform),
     )
@@ -73,8 +70,8 @@ data class ComputerHostEntity(
             routeMode = domain.routeMode.name,
             sshUser = domain.sshUser,
             sshPort = domain.sshPort,
-            remoteDesktopProtocol = domain.remoteDesktopProtocol.name,
-            remoteDesktopPort = domain.remoteDesktopPort,
+            remoteDesktopProtocol = "NONE",
+            remoteDesktopPort = null,
             webAppUrl = domain.webAppUrl,
             platform = domain.platform.name,
         )
@@ -93,6 +90,7 @@ data class TelemetrySampleEntity(
     val ramPercent: Float,
     val gpuPercent: Float?,
     val cpuTempC: Float?,
+    @ColumnInfo(defaultValue = "NULL") val batteryTempC: Float? = null,
     val netRxKbps: Float,
     val netTxKbps: Float,
 ) {
@@ -102,6 +100,7 @@ data class TelemetrySampleEntity(
         ramPercent = ramPercent,
         gpuPercent = gpuPercent,
         cpuTempC = cpuTempC,
+        batteryTempC = batteryTempC,
         netRxKbps = netRxKbps,
         netTxKbps = netTxKbps,
     )

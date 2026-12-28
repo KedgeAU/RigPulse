@@ -96,6 +96,7 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
     val remoteHosts by viewModel.remoteHosts.collectAsStateWithLifecycle()
     val activeHost by viewModel.activeHost.collectAsStateWithLifecycle()
     val hostStatuses by viewModel.hostStatuses.collectAsStateWithLifecycle()
+    val latestSnapshots by viewModel.latestSnapshots.collectAsStateWithLifecycle()
     val isProbingConnections by viewModel.isProbingConnections.collectAsStateWithLifecycle()
     val telemetryState by viewModel.telemetryState.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
@@ -224,6 +225,8 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                                 DashboardScreen(
                                     allHosts = allHosts,
                                     activeHost = activeHost,
+                                    hostStatuses = hostStatuses,
+                                    latestSnapshots = latestSnapshots,
                                     telemetryState = telemetryState,
                                     history = history,
                                     preferences = preferences,
@@ -236,6 +239,13 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                                         viewModel.resetConnectionTest()
                                         showHostSheet = true
                                     },
+                                    onEditComputer = { host ->
+                                        editingHost = host
+                                        viewModel.resetConnectionTest()
+                                        showHostSheet = true
+                                    },
+                                    onUpdateRouteMode = viewModel::updateHostRouteMode,
+                                    onShowMessage = showMessage,
                                     onOpenSetupGuide = { showSetupSheet = true },
                                 )
                             }
@@ -344,8 +354,6 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                             routeMode = form.routeMode,
                             sshUser = form.sshUser,
                             sshPort = form.sshPort,
-                            remoteDesktopProtocol = form.remoteDesktopProtocol,
-                            remoteDesktopPort = form.remoteDesktopPort,
                             webAppUrl = form.webAppUrl,
                             platform = form.platform,
                             selectImmediately = false,
