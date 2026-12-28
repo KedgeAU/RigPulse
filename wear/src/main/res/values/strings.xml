@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">RigPulse</string>
+    <string name="tile_label">RigPulse Fleet</string>
+    <string name="tile_description">Quick-glance CPU, RAM, and temperature across your fleet</string>
+    <string name="wear_waiting_title">Waiting for Phone</string>
+    <string name="wear_waiting_body">Open RigPulse on your phone to sync live fleet stats.</string>
+    <string name="wear_action_refresh">Refresh</string>
+    <string name="wear_refreshing">Syncing…</string>
+</resources>

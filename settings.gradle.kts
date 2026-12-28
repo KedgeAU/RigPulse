@@ -25,3 +25,4 @@ dependencyResolutionManagement {
 rootProject.name = "RigPulse"
 
 include(":app")
+include(":wear")

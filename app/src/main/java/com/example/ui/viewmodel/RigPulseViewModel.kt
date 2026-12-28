@@ -8,6 +8,7 @@ import com.example.data.local.RigPulseDatabase
 import com.example.data.repository.RigPulseRepository
 import com.example.data.telemetry.LocalDeviceTelemetryProvider
 import com.example.data.telemetry.RemotePcTelemetryClient
+import com.example.data.wear.WearFleetSyncPublisher
 import com.example.model.AppPreferences
 import com.example.model.ComputerHost
 import com.example.model.ConnectionTestState
@@ -41,6 +42,7 @@ import java.util.UUID
 class RigPulseViewModel(application: Application) : AndroidViewModel(application) {
 
     private val database = RigPulseDatabase.getInstance(application)
+    private val wearSyncPublisher = WearFleetSyncPublisher(application)
     private val repository = RigPulseRepository(
         hostDao = database.computerHostDao(),
         sampleDao = database.telemetrySampleDao(),
@@ -103,6 +105,7 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
     private var pollingJob: Job? = null
     private var fleetPollingJob: Job? = null
     private var connectionProbeJob: Job? = null
+    private var wearPublishJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -122,6 +125,19 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             remoteHosts.collect { hosts ->
                 probeHostsInternal(hosts)
+            }
+        }
+        viewModelScope.launch {
+            combine(allHosts, hostStatuses, latestSnapshots) { hosts, statuses, snapshots ->
+                Triple(hosts, statuses, snapshots)
+            }.collect { (hosts, statuses, snapshots) ->
+                if (snapshots.isNotEmpty()) {
+                    wearPublishJob?.cancel()
+                    wearPublishJob = viewModelScope.launch {
+                        delay(400L)
+                        wearSyncPublisher.publishFleetSnapshot(hosts, statuses, snapshots)
+                    }
+                }
             }
         }
     }
