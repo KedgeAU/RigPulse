@@ -35,6 +35,7 @@
     <string name="status_local_device">LOCAL</string>
 
     <!-- Dashboard -->
+    <string name="overview_subtitle">Quick-glance fleet metrics • Tap a device for live stats</string>
     <string name="local_device_title">This Device (Local)</string>
     <string name="local_device_subtitle">Live on-device hardware telemetry</string>
     <string name="section_cpu">Processor</string>

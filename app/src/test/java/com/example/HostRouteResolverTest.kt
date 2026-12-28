@@ -173,4 +173,37 @@ class HostRouteResolverTest {
         assertNull(resolver.fallbackHostFor(autoHost, ActiveRoute.TAILSCALE))
         assertNull(resolver.fallbackHostFor(localOnlyHost, ActiveRoute.LAN))
     }
+
+    @Test
+    fun `tailscale addresses in primary host field classify as TAILSCALE instead of LAN`() = runTest {
+        val probe = HostReachabilityProbe { _, _, _ -> true }
+        val resolver = HostRouteResolver(probe = probe)
+
+        val cgnatHost = sampleHost(
+            localHost = "100.64.0.10",
+            tailscaleHost = "",
+            legacyHost = "100.64.0.10",
+            routeMode = RouteMode.AUTO_LOCAL_FIRST,
+        )
+        val cgnatResolved = resolver.resolve(cgnatHost)
+        assertNotNull(cgnatResolved)
+        assertEquals(ActiveRoute.TAILSCALE, cgnatResolved!!.activeRoute)
+
+        val magicDnsHost = sampleHost(
+            localHost = "node.example.ts.net",
+            tailscaleHost = "",
+            legacyHost = "node.example.ts.net",
+            routeMode = RouteMode.LOCAL_ONLY,
+        )
+        val dnsResolved = resolver.resolve(magicDnsHost)
+        assertNotNull(dnsResolved)
+        assertEquals(ActiveRoute.TAILSCALE, dnsResolved!!.activeRoute)
+
+        assertTrue(HostRouteResolver.isTailscaleAddress("100.100.42.5"))
+        assertTrue(HostRouteResolver.isTailscaleAddress("workstation.example.ts.net"))
+        assertTrue(HostRouteResolver.isTailscaleAddress("fd7a:115c:a1e0::1"))
+        assertFalse(HostRouteResolver.isTailscaleAddress("192.0.2.10"))
+        assertFalse(HostRouteResolver.isTailscaleAddress("100.63.0.1"))
+        assertFalse(HostRouteResolver.isTailscaleAddress("100.128.0.1"))
+    }
 }

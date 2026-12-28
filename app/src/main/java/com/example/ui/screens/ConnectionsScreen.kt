@@ -18,10 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.GridItemSpan
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -29,16 +26,19 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Lan
 import androidx.compose.material.icons.filled.LaptopMac
-import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Smartphone
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -47,8 +47,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -68,38 +70,54 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.telemetry.HostRouteResolver
 import com.example.model.ActiveRoute
+import com.example.model.AppPreferences
 import com.example.model.ComputerHost
 import com.example.model.DevicePlatform
+import com.example.model.HistoryPoint
 import com.example.model.HostConnectionStatus
 import com.example.model.RouteMode
+import com.example.model.TelemetryUiState
 import com.example.ui.components.DeviceArtworkThumbnail
 import com.example.ui.components.TelemetryCard
 import com.example.ui.theme.LocalTelemetryColors
 import com.example.ui.theme.MonoMetricSmall
 import com.example.ui.theme.StormAccentPrimary
+import com.example.ui.theme.StormCoralError
 import com.example.ui.theme.StormCyan
 import com.example.ui.theme.StormGreenHealthy
 import com.example.ui.theme.StormPurpleMac
+import com.example.ui.theme.StormWindowsGrey
 import com.example.util.QuickActionUriBuilder
 
 @Composable
 fun ConnectionsScreen(
     allHosts: List<ComputerHost>,
+    activeHost: ComputerHost,
     hostStatuses: Map<String, HostConnectionStatus>,
+    telemetryState: TelemetryUiState,
+    history: List<HistoryPoint>,
+    preferences: AppPreferences,
     isProbing: Boolean,
+    isPollingPaused: Boolean,
+    onSelectHost: (String) -> Unit,
     onRefreshStatuses: () -> Unit,
+    onRefreshTelemetry: () -> Unit,
+    onTogglePause: () -> Unit,
     onAddComputer: () -> Unit,
     onEditComputer: (ComputerHost) -> Unit,
-    onOpenTelemetry: (String) -> Unit,
+    onDeleteComputer: (String) -> Unit,
+    onOpenSetupGuide: () -> Unit,
     onUpdateRouteMode: (hostId: String, routeMode: RouteMode) -> Unit,
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var selectedHostId by remember { mutableStateOf<String?>(null) }
-    val selectedHost = remember(selectedHostId, allHosts) {
-        selectedHostId?.let { id -> allHosts.firstOrNull { it.id == id } }
+    var quickActionHostId by remember { mutableStateOf<String?>(null) }
+    val quickActionHost = remember(quickActionHostId, allHosts) {
+        quickActionHostId?.let { id -> allHosts.firstOrNull { it.id == id } }
     }
+    var pendingDeleteHost by remember { mutableStateOf<ComputerHost?>(null) }
     val remoteHosts = remember(allHosts) { allHosts.filter { !it.isLocal } }
 
     BoxWithConstraints(
@@ -111,25 +129,20 @@ fun ConnectionsScreen(
             maxWidth >= 600.dp -> 3
             else -> 2
         }
+        val isWide = maxWidth >= 680.dp
+        val hostRows = remember(allHosts, columnCount) { allHosts.chunked(columnCount) }
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(columnCount),
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 1040.dp)
                 .testTag("connections_grid"),
             contentPadding = PaddingValues(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item(
-                key = "connections_header",
-                span = { GridItemSpan(columnCount) },
-            ) {
+            item(key = "connections_header") {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 4.dp),
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -142,14 +155,31 @@ fun ConnectionsScreen(
                             text = stringResource(R.string.connections_subtitle),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(
-                            onClick = onRefreshStatuses,
+                            onClick = onOpenSetupGuide,
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
+                                .testTag("connections_setup_guide_button"),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Code,
+                                contentDescription = stringResource(R.string.action_setup_guide),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(
+                            onClick = {
+                                onRefreshStatuses()
+                                onRefreshTelemetry()
+                            },
                             enabled = !isProbing,
                             modifier = Modifier
                                 .defaultMinSize(minWidth = 44.dp, minHeight = 44.dp)
@@ -187,20 +217,41 @@ fun ConnectionsScreen(
                 }
             }
 
-            items(allHosts, key = { it.id }) { host ->
-                val status = hostStatuses[host.id]
-                ConnectionDeviceCard(
-                    host = host,
-                    status = status,
-                    onClick = { selectedHostId = host.id },
-                )
+            // Selectable device grid at top
+            item(key = "connections_device_grid") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    hostRows.forEach { rowHosts ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            rowHosts.forEach { host ->
+                                val isSelected = host.id == activeHost.id
+                                ConnectionDeviceCard(
+                                    host = host,
+                                    isSelected = isSelected,
+                                    status = hostStatuses[host.id],
+                                    onClick = {
+                                        if (isSelected) {
+                                            quickActionHostId = host.id
+                                        } else {
+                                            onSelectHost(host.id)
+                                        }
+                                    },
+                                    onOpenActions = { quickActionHostId = host.id },
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                            repeat(columnCount - rowHosts.size) {
+                                Spacer(modifier = Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
             }
 
             if (remoteHosts.isEmpty()) {
-                item(
-                    key = "connections_empty_remote",
-                    span = { GridItemSpan(columnCount) },
-                ) {
+                item(key = "connections_empty_remote") {
                     TelemetryCard {
                         Column(
                             modifier = Modifier
@@ -225,73 +276,240 @@ fun ConnectionsScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                             Spacer(modifier = Modifier.height(4.dp))
-                            Button(
-                                onClick = onAddComputer,
-                                modifier = Modifier
-                                    .defaultMinSize(minHeight = 44.dp)
-                                    .testTag("connections_empty_add_button"),
-                            ) {
-                                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(stringResource(R.string.action_add_computer))
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Button(
+                                    onClick = onAddComputer,
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 44.dp)
+                                        .testTag("connections_empty_add_button"),
+                                ) {
+                                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Text(stringResource(R.string.action_add_computer))
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenSetupGuide,
+                                    modifier = Modifier
+                                        .defaultMinSize(minHeight = 44.dp)
+                                        .testTag("connections_empty_setup_button"),
+                                ) {
+                                    Text(stringResource(R.string.action_setup_guide))
+                                }
                             }
                         }
                     }
                 }
             }
 
-            item(
-                key = "connections_bottom_spacer",
-                span = { GridItemSpan(columnCount) },
-            ) {
+            // Selected device live status banner & detailed telemetry directly below
+            when (telemetryState) {
+                TelemetryUiState.Loading -> {
+                    item(key = "selected_loading_state") {
+                        TelemetryCard {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 32.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                CircularProgressIndicator(
+                                    color = MaterialTheme.colorScheme.primary,
+                                    strokeWidth = 3.dp,
+                                )
+                                Text(
+                                    text = "Polling ${activeHost.name}...",
+                                    style = MaterialTheme.typography.titleMedium,
+                                )
+                                Text(
+                                    text = activeHost.endpointLabel,
+                                    style = MonoMetricSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                is TelemetryUiState.Error -> {
+                    item(key = "selected_error_state") {
+                        RemoteUnreachableCard(
+                            error = telemetryState,
+                            onRetry = onRefreshTelemetry,
+                            onOpenSetupGuide = onOpenSetupGuide,
+                            onSwitchToLocal = { onSelectHost(ComputerHost.LOCAL_HOST_ID) },
+                        )
+                    }
+                }
+
+                is TelemetryUiState.Live -> {
+                    val snapshot = telemetryState.snapshot
+                    item(key = "selected_hero_banner") {
+                        HeroSystemBanner(
+                            host = activeHost,
+                            snapshot = snapshot,
+                            isPaused = isPollingPaused,
+                            isStale = telemetryState.isStale,
+                            lastError = telemetryState.lastError,
+                            onTogglePause = onTogglePause,
+                            onRefreshNow = onRefreshTelemetry,
+                            onOpenQuickActions = { quickActionHostId = activeHost.id },
+                        )
+                    }
+
+                    if (isWide) {
+                        item(key = "selected_cpu_mem_row") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                            ) {
+                                CpuTelemetryCard(
+                                    cpu = snapshot.cpu,
+                                    history = history,
+                                    preferences = preferences,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                MemoryTelemetryCard(
+                                    memory = snapshot.memory,
+                                    history = history,
+                                    preferences = preferences,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
+                        }
+                    } else {
+                        item(key = "selected_cpu_card") {
+                            CpuTelemetryCard(
+                                cpu = snapshot.cpu,
+                                history = history,
+                                preferences = preferences,
+                            )
+                        }
+                        item(key = "selected_mem_card") {
+                            MemoryTelemetryCard(
+                                memory = snapshot.memory,
+                                history = history,
+                                preferences = preferences,
+                            )
+                        }
+                    }
+
+                    if (snapshot.gpu != null) {
+                        item(key = "selected_gpu_card") {
+                            GpuThermalCard(
+                                gpu = snapshot.gpu,
+                                isLocalDevice = activeHost.isLocal,
+                                preferences = preferences,
+                            )
+                        }
+                    }
+
+                    if (snapshot.network != null) {
+                        item(key = "selected_network_card") {
+                            NetworkIoCard(
+                                network = snapshot.network,
+                                history = history,
+                            )
+                        }
+                    }
+
+                    if (snapshot.storage.isNotEmpty()) {
+                        item(key = "selected_storage_card") {
+                            StorageSummaryCard(volumes = snapshot.storage)
+                        }
+                    }
+
+                    if (snapshot.topProcesses.isNotEmpty()) {
+                        item(key = "selected_processes_card") {
+                            TopProcessesCard(processes = snapshot.topProcesses)
+                        }
+                    }
+                }
+            }
+
+            item(key = "connections_bottom_spacer") {
                 Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
 
-    if (selectedHost != null) {
+    if (quickActionHost != null) {
         DeviceQuickActionsSheet(
-            host = selectedHost,
-            status = hostStatuses[selectedHost.id],
-            onOpenTelemetry = {
-                val id = selectedHost.id
-                selectedHostId = null
-                onOpenTelemetry(id)
-            },
+            host = quickActionHost,
+            status = hostStatuses[quickActionHost.id],
             onEditHost = {
-                val hostToEdit = selectedHost
-                selectedHostId = null
+                val hostToEdit = quickActionHost
+                quickActionHostId = null
                 onEditComputer(hostToEdit)
             },
+            onDeleteHost = {
+                val hostToDelete = quickActionHost
+                quickActionHostId = null
+                pendingDeleteHost = hostToDelete
+            },
             onSelectRouteMode = { mode ->
-                onUpdateRouteMode(selectedHost.id, mode)
+                onUpdateRouteMode(quickActionHost.id, mode)
             },
             onShowMessage = onShowMessage,
-            onDismiss = { selectedHostId = null },
+            onDismiss = { quickActionHostId = null },
         )
+    }
+
+    pendingDeleteHost?.let { host ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteHost = null },
+            title = { Text("Remove ${host.name}?") },
+            text = { Text("This deletes the saved connection and its local telemetry sparkline cache.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteComputer(host.id)
+                        pendingDeleteHost = null
+                    },
+                    modifier = Modifier.testTag("confirm_delete_host_button"),
+                ) {
+                    Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteHost = null }) {
+                    Text(stringResource(R.string.action_cancel))
+                }
+            },
+        )
+    }
+}
+
+internal fun resolveDisplayedRoute(
+    host: ComputerHost,
+    status: HostConnectionStatus?,
+): ActiveRoute {
+    if (host.isLocal) return ActiveRoute.LOCAL_DEVICE
+    val address = status?.resolvedHost?.takeIf { it.isNotBlank() } ?: host.primaryDisplayHost
+    if (HostRouteResolver.isTailscaleAddress(address)) return ActiveRoute.TAILSCALE
+    status?.activeRoute?.let { return it }
+    return when {
+        host.routeMode == RouteMode.TAILSCALE_ONLY -> ActiveRoute.TAILSCALE
+        host.effectiveLocalHost.isNotBlank() -> HostRouteResolver.classifyRoute(host.effectiveLocalHost, ActiveRoute.LAN)
+        host.effectiveTailscaleHost.isNotBlank() -> ActiveRoute.TAILSCALE
+        else -> HostRouteResolver.classifyRoute(host.host, ActiveRoute.LAN)
     }
 }
 
 @Composable
 private fun ConnectionDeviceCard(
     host: ComputerHost,
+    isSelected: Boolean,
     status: HostConnectionStatus?,
     onClick: () -> Unit,
+    onOpenActions: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val telemetryColors = LocalTelemetryColors.current
     val platform = host.resolvedPlatform
-    val accentColor = connectionPlatformAccent(platform)
-    val platformIcon = connectionPlatformIcon(platform)
 
     val isOnline = if (host.isLocal) true else (status?.isOnline == true)
-    val activeRoute = when {
-        host.isLocal -> ActiveRoute.LOCAL_DEVICE
-        status?.activeRoute != null -> status.activeRoute
-        host.routeMode == RouteMode.TAILSCALE_ONLY -> ActiveRoute.TAILSCALE
-        host.effectiveLocalHost.isNotBlank() -> ActiveRoute.LAN
-        host.effectiveTailscaleHost.isNotBlank() -> ActiveRoute.TAILSCALE
-        else -> ActiveRoute.LAN
-    }
+    val activeRoute = resolveDisplayedRoute(host, status)
     val displayAddress = status?.resolvedHost?.takeIf { it.isNotBlank() } ?: host.primaryDisplayHost
     val statusColor = if (isOnline) telemetryColors.healthy else telemetryColors.critical
     val statusLabel = when {
@@ -302,7 +520,7 @@ private fun ConnectionDeviceCard(
 
     Surface(
         onClick = onClick,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .defaultMinSize(minHeight = 136.dp)
             .testTag("connection_card_${host.id}")
@@ -310,8 +528,15 @@ private fun ConnectionDeviceCard(
                 contentDescription = "${host.name}, $statusLabel via ${activeRoute.label}"
             },
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, telemetryColors.cardBorder),
+        color = if (isSelected) {
+            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+        } else {
+            MaterialTheme.colorScheme.surface
+        },
+        border = BorderStroke(
+            width = if (isSelected) 1.5.dp else 1.dp,
+            color = if (isSelected) MaterialTheme.colorScheme.primary else telemetryColors.cardBorder,
+        ),
     ) {
         Column(
             modifier = Modifier
@@ -334,7 +559,7 @@ private fun ConnectionDeviceCard(
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = host.name,
+                    text = if (host.isLocal) stringResource(R.string.local_device_title) else host.name,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -369,12 +594,19 @@ private fun ConnectionDeviceCard(
                         color = statusColor,
                     )
                 }
-                Text(
-                    text = platform.displayName.takeIf { platform != DevicePlatform.UNKNOWN } ?: "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = telemetryColors.mutedText,
-                    maxLines = 1,
-                )
+                IconButton(
+                    onClick = onOpenActions,
+                    modifier = Modifier
+                        .size(28.dp)
+                        .testTag("connection_actions_${host.id}"),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.MoreVert,
+                        contentDescription = "Quick Actions for ${host.name}",
+                        tint = telemetryColors.mutedText,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }
@@ -385,8 +617,8 @@ private fun ConnectionDeviceCard(
 fun DeviceQuickActionsSheet(
     host: ComputerHost,
     status: HostConnectionStatus?,
-    onOpenTelemetry: () -> Unit,
     onEditHost: () -> Unit,
+    onDeleteHost: () -> Unit,
     onSelectRouteMode: (RouteMode) -> Unit,
     onShowMessage: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -395,18 +627,8 @@ fun DeviceQuickActionsSheet(
     val telemetryColors = LocalTelemetryColors.current
     val context = LocalContext.current
 
-    val platform = host.resolvedPlatform
-    val accentColor = connectionPlatformAccent(platform)
-    val platformIcon = connectionPlatformIcon(platform)
     val isOnline = if (host.isLocal) true else (status?.isOnline == true)
-    val activeRoute = when {
-        host.isLocal -> ActiveRoute.LOCAL_DEVICE
-        status?.activeRoute != null -> status.activeRoute
-        host.routeMode == RouteMode.TAILSCALE_ONLY -> ActiveRoute.TAILSCALE
-        host.effectiveLocalHost.isNotBlank() -> ActiveRoute.LAN
-        host.effectiveTailscaleHost.isNotBlank() -> ActiveRoute.TAILSCALE
-        else -> ActiveRoute.LAN
-    }
+    val activeRoute = resolveDisplayedRoute(host, status)
     val resolvedAddress = status?.resolvedHost?.takeIf { it.isNotBlank() } ?: host.primaryDisplayHost
     val statusColor = if (isOnline) telemetryColors.healthy else telemetryColors.critical
     val statusLabel = when {
@@ -456,7 +678,7 @@ fun DeviceQuickActionsSheet(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = host.name,
+                        text = if (host.isLocal) stringResource(R.string.local_device_title) else host.name,
                         style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -545,17 +767,33 @@ fun DeviceQuickActionsSheet(
                             }
                         },
                     )
-                }
 
-                QuickActionRow(
-                    icon = Icons.Filled.Memory,
-                    accentColor = StormGreenHealthy,
-                    title = stringResource(R.string.quick_action_telemetry),
-                    subtitle = if (host.isLocal) "On-device hardware dashboard" else host.endpointLabel,
-                    enabled = true,
-                    testTag = "quick_action_telemetry",
-                    onClick = onOpenTelemetry,
-                )
+                    QuickActionRow(
+                        icon = Icons.Filled.Edit,
+                        accentColor = StormPurpleMac,
+                        title = stringResource(R.string.edit_host_title),
+                        subtitle = host.endpointLabel,
+                        enabled = true,
+                        testTag = "quick_action_edit_host",
+                        onClick = onEditHost,
+                    )
+
+                    QuickActionRow(
+                        icon = Icons.Filled.Delete,
+                        accentColor = StormCoralError,
+                        title = stringResource(R.string.action_delete),
+                        subtitle = "Remove host and local sparkline cache",
+                        enabled = true,
+                        testTag = "quick_action_delete_host",
+                        onClick = onDeleteHost,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(R.string.local_device_subtitle),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
 
             // Compact segmented route selector persisted immediately to Room
@@ -745,17 +983,17 @@ internal fun RoutePill(activeRoute: ActiveRoute) {
 }
 
 internal fun connectionPlatformAccent(platform: DevicePlatform): Color = when (platform) {
-    DevicePlatform.WINDOWS -> StormAccentPrimary
     DevicePlatform.MACOS -> StormPurpleMac
+    DevicePlatform.WINDOWS -> StormWindowsGrey
     DevicePlatform.ANDROID -> StormGreenHealthy
     DevicePlatform.LINUX -> StormCyan
     DevicePlatform.UNKNOWN -> StormAccentPrimary
 }
 
 internal fun connectionPlatformIcon(platform: DevicePlatform): ImageVector = when (platform) {
-    DevicePlatform.WINDOWS -> Icons.Filled.DesktopWindows
     DevicePlatform.MACOS -> Icons.Filled.LaptopMac
+    DevicePlatform.WINDOWS -> Icons.Filled.DesktopWindows
     DevicePlatform.ANDROID -> Icons.Filled.Smartphone
-    DevicePlatform.LINUX -> Icons.Filled.Terminal
+    DevicePlatform.LINUX -> Icons.Filled.Computer
     DevicePlatform.UNKNOWN -> Icons.Filled.Computer
 }

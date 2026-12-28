@@ -65,7 +65,7 @@ class HostRouteResolver(
                 val reachable = probe.isReachable(local, port, localTimeoutMs)
                 ResolvedHostRoute(
                     hostAddress = local,
-                    activeRoute = ActiveRoute.LAN,
+                    activeRoute = classifyRoute(local, ActiveRoute.LAN),
                     isReachable = reachable,
                 )
             }
@@ -86,7 +86,7 @@ class HostRouteResolver(
                         if (probe.isReachable(local, port, localTimeoutMs)) {
                             ResolvedHostRoute(
                                 hostAddress = local,
-                                activeRoute = ActiveRoute.LAN,
+                                activeRoute = classifyRoute(local, ActiveRoute.LAN),
                                 isReachable = true,
                             )
                         } else {
@@ -103,7 +103,7 @@ class HostRouteResolver(
                         val localReachable = probe.isReachable(local, port, localTimeoutMs)
                         ResolvedHostRoute(
                             hostAddress = local,
-                            activeRoute = ActiveRoute.LAN,
+                            activeRoute = classifyRoute(local, ActiveRoute.LAN),
                             isReachable = localReachable,
                         )
                     }
@@ -150,5 +150,31 @@ class HostRouteResolver(
             .removePrefix("https://")
             .substringBefore('/')
             .trim()
+
+        /**
+         * Returns true when [rawHost] is a Tailscale MagicDNS hostname (*.ts.net),
+         * Tailscale CGNAT IPv4 address (100.64.0.0/10), or Tailscale IPv6 ULA (fd7a:115c:a1e0::/48).
+         */
+        fun isTailscaleAddress(rawHost: String): Boolean {
+            val cleaned = sanitizeHost(rawHost).removePrefix("[").removeSuffix("]").lowercase()
+            if (cleaned.isBlank()) return false
+            if (cleaned.endsWith(".ts.net")) return true
+            if (cleaned.startsWith("fd7a:115c:a1e0:")) return true
+            val octets = cleaned.split('.')
+            if (octets.size == 4) {
+                val nums = octets.map { it.toIntOrNull() }
+                if (nums.all { it != null && it in 0..255 }) {
+                    val first = nums[0]!!
+                    val second = nums[1]!!
+                    if (first == 100 && second in 64..127) return true
+                }
+            }
+            return false
+        }
+
+        fun classifyRoute(
+            rawHost: String,
+            defaultRoute: ActiveRoute = ActiveRoute.LAN,
+        ): ActiveRoute = if (isTailscaleAddress(rawHost)) ActiveRoute.TAILSCALE else defaultRoute
     }
 }

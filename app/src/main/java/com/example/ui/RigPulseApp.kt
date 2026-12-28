@@ -12,12 +12,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Lan
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.Dashboard
 import androidx.compose.material.icons.outlined.Lan
 import androidx.compose.material.icons.outlined.Memory
@@ -56,7 +54,6 @@ import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.model.ComputerHost
 import com.example.ui.screens.AddEditHostSheet
-import com.example.ui.screens.ComputersScreen
 import com.example.ui.screens.ConnectionsScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.PcAgentSetupSheet
@@ -70,7 +67,6 @@ import kotlinx.coroutines.launch
 const val ROUTE_DASHBOARD = "dashboard"
 const val ROUTE_CONNECTIONS = "connections"
 const val ROUTE_SPECS = "specs"
-const val ROUTE_COMPUTERS = "computers"
 const val ROUTE_SETTINGS = "settings"
 
 private data class NavItem(
@@ -85,7 +81,6 @@ private val TopDestinations = listOf(
     NavItem(ROUTE_DASHBOARD, R.string.nav_dashboard, Icons.Filled.Dashboard, Icons.Outlined.Dashboard, "nav_dashboard"),
     NavItem(ROUTE_CONNECTIONS, R.string.nav_connections, Icons.Filled.Lan, Icons.Outlined.Lan, "nav_connections"),
     NavItem(ROUTE_SPECS, R.string.nav_specs, Icons.Filled.Memory, Icons.Outlined.Memory, "nav_specs"),
-    NavItem(ROUTE_COMPUTERS, R.string.nav_computers, Icons.Filled.Computer, Icons.Outlined.Computer, "nav_computers"),
     NavItem(ROUTE_SETTINGS, R.string.nav_settings, Icons.Filled.Tune, Icons.Outlined.Tune, "nav_settings"),
 )
 
@@ -93,7 +88,6 @@ private val TopDestinations = listOf(
 fun RigPulseApp(viewModel: RigPulseViewModel) {
     val preferences by viewModel.preferences.collectAsStateWithLifecycle()
     val allHosts by viewModel.allHosts.collectAsStateWithLifecycle()
-    val remoteHosts by viewModel.remoteHosts.collectAsStateWithLifecycle()
     val activeHost by viewModel.activeHost.collectAsStateWithLifecycle()
     val hostStatuses by viewModel.hostStatuses.collectAsStateWithLifecycle()
     val latestSnapshots by viewModel.latestSnapshots.collectAsStateWithLifecycle()
@@ -227,70 +221,29 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                                     activeHost = activeHost,
                                     hostStatuses = hostStatuses,
                                     latestSnapshots = latestSnapshots,
-                                    telemetryState = telemetryState,
-                                    history = history,
                                     preferences = preferences,
-                                    isPollingPaused = isPollingPaused,
-                                    onSelectHost = viewModel::selectHost,
-                                    onTogglePause = viewModel::togglePollingPaused,
-                                    onRefreshNow = viewModel::refreshNow,
-                                    onOpenAddComputer = {
-                                        editingHost = null
-                                        viewModel.resetConnectionTest()
-                                        showHostSheet = true
+                                    onRefreshAll = viewModel::refreshNow,
+                                    onSelectDevice = { hostId ->
+                                        viewModel.selectHost(hostId)
+                                        navigateToRoute(ROUTE_CONNECTIONS)
                                     },
-                                    onEditComputer = { host ->
-                                        editingHost = host
-                                        viewModel.resetConnectionTest()
-                                        showHostSheet = true
-                                    },
-                                    onUpdateRouteMode = viewModel::updateHostRouteMode,
-                                    onShowMessage = showMessage,
-                                    onOpenSetupGuide = { showSetupSheet = true },
                                 )
                             }
 
                             composable(ROUTE_CONNECTIONS) {
                                 ConnectionsScreen(
                                     allHosts = allHosts,
+                                    activeHost = activeHost,
                                     hostStatuses = hostStatuses,
-                                    isProbing = isProbingConnections,
-                                    onRefreshStatuses = viewModel::refreshConnectionStatuses,
-                                    onAddComputer = {
-                                        editingHost = null
-                                        viewModel.resetConnectionTest()
-                                        showHostSheet = true
-                                    },
-                                    onEditComputer = { host ->
-                                        editingHost = host
-                                        viewModel.resetConnectionTest()
-                                        showHostSheet = true
-                                    },
-                                    onOpenTelemetry = { id ->
-                                        viewModel.selectHost(id)
-                                        navigateToRoute(ROUTE_DASHBOARD)
-                                    },
-                                    onUpdateRouteMode = viewModel::updateHostRouteMode,
-                                    onShowMessage = showMessage,
-                                )
-                            }
-
-                            composable(ROUTE_SPECS) {
-                                SpecsScreen(
                                     telemetryState = telemetryState,
+                                    history = history,
                                     preferences = preferences,
-                                    onShowMessage = showMessage,
-                                )
-                            }
-
-                            composable(ROUTE_COMPUTERS) {
-                                ComputersScreen(
-                                    remoteHosts = remoteHosts,
-                                    activeHostId = activeHost.id,
-                                    onSelectHost = { id ->
-                                        viewModel.selectHost(id)
-                                        navigateToRoute(ROUTE_DASHBOARD)
-                                    },
+                                    isProbing = isProbingConnections,
+                                    isPollingPaused = isPollingPaused,
+                                    onSelectHost = viewModel::selectHost,
+                                    onRefreshStatuses = viewModel::refreshConnectionStatuses,
+                                    onRefreshTelemetry = viewModel::refreshNow,
+                                    onTogglePause = viewModel::togglePollingPaused,
                                     onAddComputer = {
                                         editingHost = null
                                         viewModel.resetConnectionTest()
@@ -303,6 +256,16 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                                     },
                                     onDeleteComputer = viewModel::deleteRemoteHost,
                                     onOpenSetupGuide = { showSetupSheet = true },
+                                    onUpdateRouteMode = viewModel::updateHostRouteMode,
+                                    onShowMessage = showMessage,
+                                )
+                            }
+
+                            composable(ROUTE_SPECS) {
+                                SpecsScreen(
+                                    telemetryState = telemetryState,
+                                    preferences = preferences,
+                                    onShowMessage = showMessage,
                                 )
                             }
 
