@@ -9,7 +9,7 @@ android {
 
   defaultConfig {
     // Must match :app applicationId for tethered Wear OS Data Layer sync
-    applicationId = "com.aistudio.rigpulse.vqmtxr"
+    applicationId = "au.kedge.rigpulse"
     minSdk = 30
     targetSdk = 34
     versionCode = 2
