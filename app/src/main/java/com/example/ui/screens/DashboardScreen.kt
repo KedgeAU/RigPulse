@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import android.os.Build
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -261,7 +262,7 @@ private fun DeviceComparisonCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = if (host.isLocal) stringResource(R.string.local_device_title) else host.name,
+                        text = if (host.isLocal) localDeviceDisplayName() else host.name,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -325,7 +326,7 @@ private fun DeviceComparisonCard(
                 )
                 ComparisonMetricCell(
                     value = resolvedTemp.formatted,
-                    label = "TEMP",
+                    label = resolvedTemp.label,
                     valueColor = tempColor,
                     modifier = Modifier.weight(1f),
                 )
@@ -360,5 +361,14 @@ private fun ComparisonMetricCell(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+    }
+}
+
+internal fun localDeviceDisplayName(): String {
+    val model = Build.MODEL?.trim().orEmpty()
+    return if (model.isNotBlank() && !model.equals("unknown", ignoreCase = true)) {
+        model
+    } else {
+        "Pixel 10 Pro"
     }
 }

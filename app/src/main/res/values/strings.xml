@@ -86,7 +86,7 @@
 
     <!-- Connections & Quick Actions -->
     <string name="connections_title">Connections</string>
-    <string name="connections_subtitle">Quick launch SSH, Web Hubs &amp; Telemetry</string>
+    <string name="connections_subtitle">Fleet devices &amp; live stats</string>
     <string name="connections_empty_title">Add Remote Devices</string>
     <string name="connections_empty_body">Configure LAN and Tailscale routes with one-tap SSH, Web Hub, and Telemetry quick actions.</string>
     <string name="quick_action_ssh">SSH Terminal</string>

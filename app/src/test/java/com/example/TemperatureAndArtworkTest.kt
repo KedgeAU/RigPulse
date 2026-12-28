@@ -69,6 +69,7 @@ class TemperatureAndArtworkTest {
         assertEquals(TempSource.CPU, cool.source)
         assertEquals(TempSeverity.HEALTHY, cool.severity)
         assertEquals("59.9°C", cool.formatted)
+        assertEquals("CPU TEMP", cool.label)
 
         val warm = TelemetryFormatters.resolveTemperature(cpuTempC = 60.0f, batteryTempC = null)
         assertEquals(TempSeverity.WARNING, warm.severity)
@@ -86,6 +87,7 @@ class TemperatureAndArtworkTest {
         assertEquals(TempSource.BATTERY, coolBat.source)
         assertEquals(TempSeverity.HEALTHY, coolBat.severity)
         assertEquals("34.9°C", coolBat.formatted)
+        assertEquals("BATT TEMP", coolBat.label)
 
         val warmBat = TelemetryFormatters.resolveTemperature(cpuTempC = null, batteryTempC = 35.0f)
         assertEquals(TempSeverity.WARNING, warmBat.severity)
@@ -100,6 +102,7 @@ class TemperatureAndArtworkTest {
         assertEquals(TempSource.NONE, none.source)
         assertEquals(TempSeverity.NONE, none.severity)
         assertEquals("—", none.formatted)
+        assertEquals("TEMP", none.label)
     }
 
     @Test

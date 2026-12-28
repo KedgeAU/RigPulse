@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -59,7 +60,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -84,10 +89,12 @@ import com.example.ui.components.TelemetryCard
 import com.example.ui.theme.LocalTelemetryColors
 import com.example.ui.theme.MonoMetricSmall
 import com.example.ui.theme.StormAccentPrimary
+import com.example.ui.theme.StormBorderSubtle
 import com.example.ui.theme.StormCoralError
 import com.example.ui.theme.StormCyan
 import com.example.ui.theme.StormGreenHealthy
 import com.example.ui.theme.StormPurpleMac
+import com.example.ui.theme.StormTextBody
 import com.example.ui.theme.StormWindowsGrey
 import com.example.util.QuickActionUriBuilder
 
@@ -219,10 +226,14 @@ fun ConnectionsScreen(
 
             // Selectable device grid at top
             item(key = "connections_device_grid") {
+                val showTrailingAddCard = columnCount == 2 && allHosts.size % 2 == 1
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    hostRows.forEach { rowHosts ->
+                    hostRows.forEachIndexed { rowIndex, rowHosts ->
+                        val isLastRow = rowIndex == hostRows.lastIndex
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(IntrinsicSize.Max),
                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             rowHosts.forEach { host ->
@@ -242,8 +253,16 @@ fun ConnectionsScreen(
                                     modifier = Modifier.weight(1f),
                                 )
                             }
-                            repeat(columnCount - rowHosts.size) {
-                                Spacer(modifier = Modifier.weight(1f))
+                            val emptySlots = columnCount - rowHosts.size
+                            if (isLastRow && showTrailingAddCard && emptySlots == 1) {
+                                AddDeviceDashedCard(
+                                    onClick = onAddComputer,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            } else {
+                                repeat(emptySlots) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }
@@ -559,7 +578,7 @@ private fun ConnectionDeviceCard(
 
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = if (host.isLocal) stringResource(R.string.local_device_title) else host.name,
+                    text = if (host.isLocal) localDeviceDisplayName() else host.name,
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -608,6 +627,60 @@ private fun ConnectionDeviceCard(
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun AddDeviceDashedCard(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(16.dp)
+    Surface(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 136.dp)
+            .drawBehind {
+                val strokeWidth = 1.dp.toPx()
+                val dashLength = 6.dp.toPx()
+                val gapLength = 4.dp.toPx()
+                drawRoundRect(
+                    color = StormBorderSubtle,
+                    cornerRadius = CornerRadius(16.dp.toPx(), 16.dp.toPx()),
+                    style = Stroke(
+                        width = strokeWidth,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLength, gapLength), 0f),
+                    ),
+                )
+            }
+            .testTag("connections_add_device_dashed_card"),
+        shape = shape,
+        color = Color.Transparent,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(12.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Add,
+                contentDescription = null,
+                tint = StormTextBody,
+                modifier = Modifier.size(24.dp),
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "Add Device",
+                style = MaterialTheme.typography.titleSmall,
+                color = StormTextBody,
+                maxLines = 1,
+            )
         }
     }
 }

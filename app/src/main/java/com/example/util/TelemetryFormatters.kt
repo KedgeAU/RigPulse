@@ -23,6 +23,7 @@ data class ResolvedTemperature(
     val source: TempSource,
     val severity: TempSeverity,
     val formatted: String,
+    val label: String,
 )
 
 object TelemetryFormatters {
@@ -52,6 +53,7 @@ object TelemetryFormatters {
                 source = TempSource.CPU,
                 severity = severity,
                 formatted = tempUnit.format(validCpu),
+                label = "CPU TEMP",
             )
         }
 
@@ -67,6 +69,7 @@ object TelemetryFormatters {
                 source = TempSource.BATTERY,
                 severity = severity,
                 formatted = tempUnit.format(validBattery),
+                label = "BATT TEMP",
             )
         }
 
@@ -75,6 +78,7 @@ object TelemetryFormatters {
             source = TempSource.NONE,
             severity = TempSeverity.NONE,
             formatted = EM_DASH,
+            label = "TEMP",
         )
     }
 
