@@ -1,5 +1,6 @@
 package com.example.ui
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -11,6 +12,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.Lan
@@ -45,12 +49,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.model.ComputerHost
 import com.example.ui.screens.AddEditHostSheet
@@ -68,6 +66,11 @@ const val ROUTE_DASHBOARD = "dashboard"
 const val ROUTE_CONNECTIONS = "connections"
 const val ROUTE_SPECS = "specs"
 const val ROUTE_SETTINGS = "settings"
+
+private const val PAGE_OVERVIEW = 0
+private const val PAGE_CONNECTIONS = 1
+private const val PAGE_SPECS = 2
+private const val PAGE_SETTINGS = 3
 
 private data class NavItem(
     val route: String,
@@ -109,18 +112,25 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
 
     RigPulseTheme(themeMode = preferences.themeMode) {
         val telemetryColors = LocalTelemetryColors.current
-        val navController = rememberNavController()
-        val navBackStackEntry by navController.currentBackStackEntryAsState()
-        val currentDestination = navBackStackEntry?.destination
+        val pagerState = rememberPagerState(
+            initialPage = PAGE_OVERVIEW,
+            pageCount = { TopDestinations.size },
+        )
+        val overviewListState = rememberLazyListState()
+        val connectionsListState = rememberLazyListState()
+        val specsListState = rememberLazyListState()
+        val settingsListState = rememberLazyListState()
 
-        val navigateToRoute: (String) -> Unit = { route ->
-            navController.navigate(route) {
-                popUpTo(navController.graph.findStartDestination().id) {
-                    saveState = true
+        val navigateToPage: (Int) -> Unit = { page ->
+            if (page in TopDestinations.indices) {
+                coroutineScope.launch {
+                    pagerState.animateScrollToPage(page)
                 }
-                launchSingleTop = true
-                restoreState = true
             }
+        }
+
+        BackHandler(enabled = pagerState.currentPage != PAGE_OVERVIEW) {
+            navigateToPage(PAGE_OVERVIEW)
         }
 
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -142,11 +152,11 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                                 containerColor = telemetryColors.navSurface,
                                 tonalElevation = 0.dp,
                             ) {
-                                TopDestinations.forEach { item ->
-                                    val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
+                                TopDestinations.forEachIndexed { index, item ->
+                                    val selected = pagerState.currentPage == index
                                     NavigationBarItem(
                                         selected = selected,
-                                        onClick = { navigateToRoute(item.route) },
+                                        onClick = { navigateToPage(index) },
                                         modifier = Modifier.testTag(item.testTag),
                                         colors = NavigationBarItemDefaults.colors(
                                             selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -179,11 +189,11 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                             modifier = Modifier.fillMaxHeight(),
                             containerColor = telemetryColors.navSurface,
                         ) {
-                            TopDestinations.forEach { item ->
-                                val selected = currentDestination?.hierarchy?.any { it.route == item.route } == true
+                            TopDestinations.forEachIndexed { index, item ->
+                                val selected = pagerState.currentPage == index
                                 NavigationRailItem(
                                     selected = selected,
-                                    onClick = { navigateToRoute(item.route) },
+                                    onClick = { navigateToPage(index) },
                                     modifier = Modifier.testTag(item.testTag),
                                     colors = NavigationRailItemDefaults.colors(
                                         selectedIconColor = MaterialTheme.colorScheme.primary,
@@ -210,12 +220,17 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                         )
                     }
 
-                    Box(modifier = Modifier.weight(1f)) {
-                        NavHost(
-                            navController = navController,
-                            startDestination = ROUTE_DASHBOARD,
-                        ) {
-                            composable(ROUTE_DASHBOARD) {
+                    HorizontalPager(
+                        state = pagerState,
+                        beyondViewportPageCount = 0,
+                        key = { page -> TopDestinations[page].route },
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxHeight()
+                            .testTag("rigpulse_tab_pager"),
+                    ) { page ->
+                        when (page) {
+                            PAGE_OVERVIEW -> {
                                 DashboardScreen(
                                     allHosts = allHosts,
                                     activeHost = activeHost,
@@ -225,12 +240,13 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                                     onRefreshAll = viewModel::refreshNow,
                                     onSelectDevice = { hostId ->
                                         viewModel.selectHost(hostId)
-                                        navigateToRoute(ROUTE_CONNECTIONS)
+                                        navigateToPage(PAGE_CONNECTIONS)
                                     },
+                                    listState = overviewListState,
                                 )
                             }
 
-                            composable(ROUTE_CONNECTIONS) {
+                            PAGE_CONNECTIONS -> {
                                 ConnectionsScreen(
                                     allHosts = allHosts,
                                     activeHost = activeHost,
@@ -258,18 +274,20 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                                     onOpenSetupGuide = { showSetupSheet = true },
                                     onUpdateRouteMode = viewModel::updateHostRouteMode,
                                     onShowMessage = showMessage,
+                                    listState = connectionsListState,
                                 )
                             }
 
-                            composable(ROUTE_SPECS) {
+                            PAGE_SPECS -> {
                                 SpecsScreen(
                                     telemetryState = telemetryState,
                                     preferences = preferences,
                                     onShowMessage = showMessage,
+                                    listState = specsListState,
                                 )
                             }
 
-                            composable(ROUTE_SETTINGS) {
+                            PAGE_SETTINGS -> {
                                 SettingsScreen(
                                     preferences = preferences,
                                     onSetRefreshInterval = viewModel::setRefreshInterval,
@@ -280,6 +298,7 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                                     onSetTempThreshold = viewModel::setTempAlertThreshold,
                                     onClearHistory = viewModel::clearHistory,
                                     onShowMessage = showMessage,
+                                    listState = settingsListState,
                                 )
                             }
                         }

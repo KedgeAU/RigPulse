@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -118,6 +120,7 @@ fun ConnectionsScreen(
     onOpenSetupGuide: () -> Unit,
     onUpdateRouteMode: (hostId: String, routeMode: RouteMode) -> Unit,
     onShowMessage: (String) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
 ) {
     var quickActionHostId by remember { mutableStateOf<String?>(null) }
@@ -140,6 +143,7 @@ fun ConnectionsScreen(
         val hostRows = remember(allHosts, columnCount) { allHosts.chunked(columnCount) }
 
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 1040.dp)

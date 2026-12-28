@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.ContentCopy
@@ -52,6 +54,7 @@ fun SpecsScreen(
     telemetryState: TelemetryUiState,
     preferences: AppPreferences,
     onShowMessage: (String) -> Unit,
+    listState: LazyListState = rememberLazyListState(),
     modifier: Modifier = Modifier,
 ) {
     val clipboard = LocalClipboardManager.current
@@ -94,6 +97,7 @@ fun SpecsScreen(
         SpecsContentList(
             snapshot = snapshot,
             preferences = preferences,
+            listState = listState,
             onCopySpecSheet = {
                 val text = TelemetryFormatters.buildPlainTextSpecSheet(snapshot, preferences.tempUnit)
                 clipboard.setText(AnnotatedString(text))
@@ -107,11 +111,13 @@ fun SpecsScreen(
 private fun SpecsContentList(
     snapshot: SystemTelemetrySnapshot,
     preferences: AppPreferences,
+    listState: LazyListState,
     onCopySpecSheet: () -> Unit,
 ) {
     val colors = LocalTelemetryColors.current
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .widthIn(max = 860.dp),
