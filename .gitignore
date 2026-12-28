@@ -9,8 +9,12 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 .DS_Store
-/build
+build/
 /captures
+*.apk
+*.aab
+__pycache__/
+.venv/
 .externalNativeBuild
 .cxx
 local.properties
