@@ -3,6 +3,7 @@ package com.example.data.local
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
@@ -26,6 +27,9 @@ class PreferencesRepository(private val context: Context) {
         val RAM_ALERT = intPreferencesKey("ram_alert_threshold")
         val TEMP_ALERT = intPreferencesKey("temp_alert_threshold_c")
         val ACTIVE_HOST_ID = stringPreferencesKey("active_host_id")
+        val TERMINAL_HUB_PUSH_ENABLED = booleanPreferencesKey("terminal_hub_push_enabled")
+        val TERMINAL_HUB_BASE_URL = stringPreferencesKey("terminal_hub_base_url")
+        val TERMINAL_HUB_PUSH_TOKEN = stringPreferencesKey("terminal_hub_push_token")
     }
 
     val preferencesFlow: Flow<AppPreferences> = context.rigPulseDataStore.data.map { prefs ->
@@ -37,6 +41,9 @@ class PreferencesRepository(private val context: Context) {
             ramAlertThreshold = (prefs[Keys.RAM_ALERT] ?: 85).coerceIn(50, 99),
             tempAlertThresholdC = (prefs[Keys.TEMP_ALERT] ?: 80).coerceIn(55, 105),
             activeHostId = prefs[Keys.ACTIVE_HOST_ID] ?: ComputerHost.LOCAL_HOST_ID,
+            terminalHubPushEnabled = prefs[Keys.TERMINAL_HUB_PUSH_ENABLED] ?: false,
+            terminalHubBaseUrl = prefs[Keys.TERMINAL_HUB_BASE_URL] ?: "",
+            terminalHubPushToken = prefs[Keys.TERMINAL_HUB_PUSH_TOKEN] ?: "",
         )
     }
 
@@ -66,5 +73,13 @@ class PreferencesRepository(private val context: Context) {
 
     suspend fun setActiveHostId(hostId: String) {
         context.rigPulseDataStore.edit { it[Keys.ACTIVE_HOST_ID] = hostId }
+    }
+
+    suspend fun setTerminalHubPushConfig(enabled: Boolean, baseUrl: String, pushToken: String) {
+        context.rigPulseDataStore.edit {
+            it[Keys.TERMINAL_HUB_PUSH_ENABLED] = enabled
+            it[Keys.TERMINAL_HUB_BASE_URL] = baseUrl.trim()
+            it[Keys.TERMINAL_HUB_PUSH_TOKEN] = pushToken.trim()
+        }
     }
 }

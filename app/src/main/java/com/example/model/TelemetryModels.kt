@@ -302,6 +302,9 @@ data class AppPreferences(
     val ramAlertThreshold: Int = 85,
     val tempAlertThresholdC: Int = 80,
     val activeHostId: String = ComputerHost.LOCAL_HOST_ID,
+    val terminalHubPushEnabled: Boolean = false,
+    val terminalHubBaseUrl: String = "",
+    val terminalHubPushToken: String = "",
 )
 
 sealed interface TelemetryUiState {

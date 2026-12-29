@@ -8,6 +8,8 @@ import com.example.data.local.RigPulseDatabase
 import com.example.data.repository.RigPulseRepository
 import com.example.data.telemetry.LocalDeviceTelemetryProvider
 import com.example.data.telemetry.RemotePcTelemetryClient
+import com.example.data.telemetry.TerminalHubPushScheduler
+import com.example.data.telemetry.TerminalHubPushSender
 import com.example.data.wear.WearFleetSyncPublisher
 import com.example.model.AppPreferences
 import com.example.model.ComputerHost
@@ -32,7 +34,9 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -43,6 +47,8 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
 
     private val database = RigPulseDatabase.getInstance(application)
     private val wearSyncPublisher = WearFleetSyncPublisher(application)
+    private val terminalHubPushSender = TerminalHubPushSender(application)
+    private var lastTerminalHubPushMs = 0L
     private val repository = RigPulseRepository(
         hostDao = database.computerHostDao(),
         sampleDao = database.telemetrySampleDao(),
@@ -139,6 +145,17 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
                     }
                 }
             }
+        }
+        viewModelScope.launch {
+            preferences
+                .map { Triple(it.terminalHubPushEnabled, it.terminalHubBaseUrl, it.terminalHubPushToken) }
+                .distinctUntilChanged()
+                .collect { (enabled, baseUrl, token) ->
+                    TerminalHubPushScheduler.syncSchedule(getApplication(), enabled, baseUrl)
+                    if (enabled && baseUrl.isNotBlank()) {
+                        triggerTerminalHubPushInternal(baseUrl, token, force = false)
+                    }
+                }
         }
     }
 
@@ -237,6 +254,35 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             pollOnceInternal(activeHost.value)
             pollFleetSnapshotsInternal(allHosts.value)
+            val prefs = preferences.value
+            if (prefs.terminalHubPushEnabled && prefs.terminalHubBaseUrl.isNotBlank()) {
+                triggerTerminalHubPushInternal(
+                    baseUrl = prefs.terminalHubBaseUrl,
+                    pushToken = prefs.terminalHubPushToken,
+                    force = false,
+                )
+            }
+        }
+    }
+
+    private fun triggerTerminalHubPushInternal(baseUrl: String, pushToken: String, force: Boolean) {
+        val now = System.currentTimeMillis()
+        if (!force && (now - lastTerminalHubPushMs) < 10_000L) return
+        lastTerminalHubPushMs = now
+        viewModelScope.launch {
+            terminalHubPushSender.pushNow(baseUrl, pushToken)
+        }
+    }
+
+    fun saveTerminalHubPushConfig(enabled: Boolean, baseUrl: String, pushToken: String) {
+        val cleanUrl = baseUrl.trim()
+        val cleanToken = pushToken.trim()
+        viewModelScope.launch {
+            repository.setTerminalHubPushConfig(enabled, cleanUrl, cleanToken)
+            TerminalHubPushScheduler.syncSchedule(getApplication(), enabled, cleanUrl)
+            if (enabled && cleanUrl.isNotBlank()) {
+                triggerTerminalHubPushInternal(cleanUrl, cleanToken, force = true)
+            }
         }
     }
 

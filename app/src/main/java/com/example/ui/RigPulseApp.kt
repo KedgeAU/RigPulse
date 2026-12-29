@@ -296,6 +296,7 @@ fun RigPulseApp(viewModel: RigPulseViewModel) {
                                     onSetCpuThreshold = viewModel::setCpuAlertThreshold,
                                     onSetRamThreshold = viewModel::setRamAlertThreshold,
                                     onSetTempThreshold = viewModel::setTempAlertThreshold,
+                                    onSaveTerminalHubPush = viewModel::saveTerminalHubPushConfig,
                                     onClearHistory = viewModel::clearHistory,
                                     onShowMessage = showMessage,
                                     listState = settingsListState,

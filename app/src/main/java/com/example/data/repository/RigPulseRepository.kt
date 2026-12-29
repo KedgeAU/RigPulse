@@ -257,4 +257,6 @@ class RigPulseRepository(
     suspend fun setCpuAlertThreshold(percent: Int) = preferencesRepository.setCpuAlertThreshold(percent)
     suspend fun setRamAlertThreshold(percent: Int) = preferencesRepository.setRamAlertThreshold(percent)
     suspend fun setTempAlertThreshold(celsius: Int) = preferencesRepository.setTempAlertThreshold(celsius)
+    suspend fun setTerminalHubPushConfig(enabled: Boolean, baseUrl: String, pushToken: String) =
+        preferencesRepository.setTerminalHubPushConfig(enabled, baseUrl, pushToken)
 }

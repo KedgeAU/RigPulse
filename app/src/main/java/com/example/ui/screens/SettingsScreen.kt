@@ -18,21 +18,31 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Timer
+import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.model.AppPreferences
@@ -53,6 +63,7 @@ fun SettingsScreen(
     onSetCpuThreshold: (Int) -> Unit,
     onSetRamThreshold: (Int) -> Unit,
     onSetTempThreshold: (Int) -> Unit,
+    onSaveTerminalHubPush: (Boolean, String, String) -> Unit = { _, _, _ -> },
     onClearHistory: () -> Unit,
     onShowMessage: (String) -> Unit,
     listState: LazyListState = rememberLazyListState(),
@@ -191,6 +202,100 @@ fun SettingsScreen(
                             range = 55f..100f,
                             onValueChange = { onSetTempThreshold(it.roundToInt()) },
                         )
+                    }
+                }
+            }
+
+            item(key = "terminal_hub_push_card") {
+                var pushEnabled by remember { mutableStateOf(preferences.terminalHubPushEnabled) }
+                var baseUrl by remember { mutableStateOf(preferences.terminalHubBaseUrl) }
+                var pushToken by remember { mutableStateOf(preferences.terminalHubPushToken) }
+
+                LaunchedEffect(
+                    preferences.terminalHubPushEnabled,
+                    preferences.terminalHubBaseUrl,
+                    preferences.terminalHubPushToken,
+                ) {
+                    pushEnabled = preferences.terminalHubPushEnabled
+                    baseUrl = preferences.terminalHubBaseUrl
+                    pushToken = preferences.terminalHubPushToken
+                }
+
+                TelemetryCard {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        SectionCardHeader(
+                            icon = Icons.Filled.CloudUpload,
+                            title = "Terminal Hub Push",
+                            subtitle = "Push battery, temp, RAM, and uptime every 15 min over Tailscale/LAN",
+                            accentColor = colors.healthy,
+                        )
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Enable Background Push",
+                                    style = MaterialTheme.typography.titleSmall,
+                                )
+                                Text(
+                                    text = "Fails silently when offline or off-tailnet",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = pushEnabled,
+                                onCheckedChange = { checked ->
+                                    pushEnabled = checked
+                                    onSaveTerminalHubPush(checked, baseUrl, pushToken)
+                                },
+                                modifier = Modifier.testTag("terminal_hub_push_switch"),
+                            )
+                        }
+
+                        OutlinedTextField(
+                            value = baseUrl,
+                            onValueChange = { baseUrl = it },
+                            label = { Text("Terminal Hub Base URL") },
+                            placeholder = { Text("http://<host>:8080") },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("terminal_hub_url_input"),
+                        )
+
+                        OutlinedTextField(
+                            value = pushToken,
+                            onValueChange = { pushToken = it },
+                            label = { Text("Push Token (optional)") },
+                            placeholder = { Text("Matches PIXEL_PUSH_TOKEN if configured") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("terminal_hub_token_input"),
+                        )
+
+                        Button(
+                            onClick = {
+                                onSaveTerminalHubPush(pushEnabled, baseUrl, pushToken)
+                                onShowMessage(
+                                    if (pushEnabled && baseUrl.isNotBlank()) {
+                                        "Terminal Hub push saved"
+                                    } else {
+                                        "Terminal Hub push settings saved"
+                                    },
+                                )
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .testTag("terminal_hub_save_button"),
+                        ) {
+                            Text(if (pushEnabled) "Save & Push Now" else "Save Settings")
+                        }
                     }
                 }
             }
