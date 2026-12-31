@@ -1,6 +1,9 @@
 package com.example.wear.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -26,6 +29,20 @@ val WearStormGreen = Color(0xFF9ECE6A)
 val WearStormAmber = Color(0xFFFF9E64)
 val WearStormCoral = Color(0xFFF7768E)
 
+// Basalt OLED tokens (pure #000000 canvas on Wear OS OLED, zero neon)
+val WearBasaltCanvas = Color(0xFF000000)
+val WearBasaltSurface = Color(0xFF171E27)
+val WearBasaltRaised = Color(0xFF1F2833)
+val WearBasaltBorder = Color(0xFF2D3745)
+val WearBasaltTextPrimary = Color(0xFFE6ECF2)
+val WearBasaltTextBody = Color(0xFFA7B4C4)
+val WearBasaltTextMuted = Color(0xFF788699)
+val WearBasaltBrass = Color(0xFFB0936A)
+val WearBasaltSteelTeal = Color(0xFF6EA0BC)
+val WearBasaltOk = Color(0xFF6D9C7E)
+val WearBasaltWarn = Color(0xFFC2955B)
+val WearBasaltError = Color(0xFFBE6B6B)
+
 val WearJetBrainsMono = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Normal),
     Font(R.font.jetbrains_mono, FontWeight.Medium),
@@ -33,22 +50,95 @@ val WearJetBrainsMono = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold),
 )
 
-val WearMonoMetric = TextStyle(
-    fontFamily = WearJetBrainsMono,
-    fontWeight = FontWeight.SemiBold,
-    fontSize = 13.sp,
-    lineHeight = 16.sp,
-    fontFeatureSettings = "tnum",
+val WearIbmPlexMono = FontFamily(
+    Font(R.font.ibm_plex_mono_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_mono_medium, FontWeight.Medium),
+    Font(R.font.ibm_plex_mono_semibold, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_mono_bold, FontWeight.Bold),
 )
 
-val WearMonoLabel = TextStyle(
-    fontFamily = WearJetBrainsMono,
-    fontWeight = FontWeight.Medium,
-    fontSize = 9.sp,
-    lineHeight = 12.sp,
-    letterSpacing = 0.4.sp,
-    fontFeatureSettings = "tnum",
+val WearIbmPlexSans = FontFamily(
+    Font(R.font.ibm_plex_sans_regular, FontWeight.Normal),
+    Font(R.font.ibm_plex_sans_medium, FontWeight.Medium),
+    Font(R.font.ibm_plex_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.ibm_plex_sans_bold, FontWeight.Bold),
 )
+
+@Immutable
+data class WearPalette(
+    val bgDeep: Color,
+    val surface: Color,
+    val border: Color,
+    val textPrimary: Color,
+    val textBody: Color,
+    val textMuted: Color,
+    val accent: Color,
+    val info: Color,
+    val macAccent: Color,
+    val ok: Color,
+    val warn: Color,
+    val error: Color,
+    val monoFont: FontFamily,
+    val bodyFont: FontFamily,
+) {
+    val monoMetric: TextStyle
+        get() = TextStyle(
+            fontFamily = monoFont,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 13.sp,
+            lineHeight = 16.sp,
+            fontFeatureSettings = "tnum",
+        )
+
+    val monoLabel: TextStyle
+        get() = TextStyle(
+            fontFamily = monoFont,
+            fontWeight = FontWeight.Medium,
+            fontSize = 9.sp,
+            lineHeight = 12.sp,
+            letterSpacing = 0.4.sp,
+            fontFeatureSettings = "tnum",
+        )
+}
+
+val TokyoStormWearPalette = WearPalette(
+    bgDeep = WearStormDeep,
+    surface = WearStormSurface,
+    border = WearStormBorder,
+    textPrimary = WearStormTextPrimary,
+    textBody = WearStormTextBody,
+    textMuted = WearStormTextMuted,
+    accent = WearStormAccent,
+    info = WearStormCyan,
+    macAccent = WearStormPurpleMac,
+    ok = WearStormGreen,
+    warn = WearStormAmber,
+    error = WearStormCoral,
+    monoFont = WearJetBrainsMono,
+    bodyFont = WearJetBrainsMono,
+)
+
+val BasaltOledWearPalette = WearPalette(
+    bgDeep = WearBasaltCanvas,
+    surface = WearBasaltSurface,
+    border = WearBasaltBorder,
+    textPrimary = WearBasaltTextPrimary,
+    textBody = WearBasaltTextBody,
+    textMuted = WearBasaltTextMuted,
+    accent = WearBasaltBrass,
+    info = WearBasaltSteelTeal,
+    macAccent = WearBasaltBrass,
+    ok = WearBasaltOk,
+    warn = WearBasaltWarn,
+    error = WearBasaltError,
+    monoFont = WearIbmPlexMono,
+    bodyFont = WearIbmPlexSans,
+)
+
+val LocalWearPalette = staticCompositionLocalOf { TokyoStormWearPalette }
+
+val WearMonoMetric = TokyoStormWearPalette.monoMetric
+val WearMonoLabel = TokyoStormWearPalette.monoLabel
 
 private val WearTokyoStormColors = Colors(
     primary = WearStormAccent,
@@ -66,10 +156,33 @@ private val WearTokyoStormColors = Colors(
     onError = WearStormDeep,
 )
 
+private val WearBasaltOledColors = Colors(
+    primary = WearBasaltBrass,
+    primaryVariant = WearBasaltSteelTeal,
+    secondary = WearBasaltOk,
+    secondaryVariant = WearBasaltOk,
+    background = WearBasaltCanvas,
+    surface = WearBasaltSurface,
+    error = WearBasaltError,
+    onPrimary = WearBasaltCanvas,
+    onSecondary = WearBasaltCanvas,
+    onBackground = WearBasaltTextPrimary,
+    onSurface = WearBasaltTextPrimary,
+    onSurfaceVariant = WearBasaltTextBody,
+    onError = WearBasaltCanvas,
+)
+
 @Composable
-fun WearRigPulseTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colors = WearTokyoStormColors,
-        content = content,
-    )
+fun WearRigPulseTheme(
+    isBasalt: Boolean = false,
+    content: @Composable () -> Unit,
+) {
+    val palette = if (isBasalt) BasaltOledWearPalette else TokyoStormWearPalette
+    val colors = if (isBasalt) WearBasaltOledColors else WearTokyoStormColors
+    CompositionLocalProvider(LocalWearPalette provides palette) {
+        MaterialTheme(
+            colors = colors,
+            content = content,
+        )
+    }
 }

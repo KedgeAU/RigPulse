@@ -82,6 +82,27 @@ private val LightTelemetryColors = TelemetryColors(
     mutedText = LabMuted,
 )
 
+private val BasaltTelemetryColors = TelemetryColors(
+    cpu = BasaltBrassPrimary,
+    memory = BasaltOk,
+    gpu = BasaltWarn,
+    networkRx = BasaltSteelTealInfo,
+    networkTx = BasaltBrassPrimary,
+    healthy = BasaltOk,
+    warning = BasaltWarn,
+    critical = BasaltError,
+    info = BasaltSteelTealInfo,
+    macAccent = BasaltBrassPrimary,
+    windowsAccent = BasaltSteelTealInfo,
+    androidAccent = BasaltOk,
+    cardBorder = BasaltBorder,
+    gaugeTrack = BasaltCanvas,
+    bannerScrim = BasaltCanvas,
+    navSurface = BasaltCanvas,
+    codeSurface = BasaltCanvas,
+    mutedText = BasaltTextMuted,
+)
+
 val LocalTelemetryColors = staticCompositionLocalOf { DarkTelemetryColors }
 
 private val DarkColorScheme = darkColorScheme(
@@ -148,6 +169,38 @@ private val LightColorScheme = lightColorScheme(
     outlineVariant = LabOutline,
 )
 
+private val BasaltColorScheme = darkColorScheme(
+    primary = BasaltBrassPrimary,
+    onPrimary = BasaltOnAccent,
+    primaryContainer = BasaltBrassContainer,
+    onPrimaryContainer = BasaltTextPrimary,
+    secondary = BasaltSteelTealInfo,
+    onSecondary = BasaltOnAccent,
+    secondaryContainer = BasaltRaised,
+    onSecondaryContainer = BasaltTextPrimary,
+    tertiary = BasaltOk,
+    onTertiary = BasaltOnAccent,
+    tertiaryContainer = BasaltOkContainer,
+    onTertiaryContainer = BasaltTextPrimary,
+    error = BasaltError,
+    onError = BasaltOnAccent,
+    errorContainer = BasaltErrorContainer,
+    onErrorContainer = BasaltTextPrimary,
+    background = BasaltCanvas,
+    onBackground = BasaltTextPrimary,
+    surface = BasaltSurface,
+    onSurface = BasaltTextPrimary,
+    surfaceVariant = BasaltRaised,
+    onSurfaceVariant = BasaltTextSecondary,
+    surfaceContainerLowest = BasaltCanvas,
+    surfaceContainerLow = BasaltSurface,
+    surfaceContainer = BasaltSurface,
+    surfaceContainerHigh = BasaltRaised,
+    surfaceContainerHighest = BasaltRaised,
+    outline = BasaltBorder,
+    outlineVariant = BasaltBorder,
+)
+
 // Tokyo Storm UI corner radii: 6-8dp chips/inputs, 12-16dp cards/panels, 20dp modals/sheets
 private val RigPulseShapes = Shapes(
     extraSmall = RoundedCornerShape(6.dp),
@@ -162,13 +215,23 @@ fun RigPulseTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     content: @Composable () -> Unit,
 ) {
+    val isBasalt = themeMode == ThemeMode.BASALT
     val isDark = when (themeMode) {
-        ThemeMode.DARK -> true
+        ThemeMode.DARK, ThemeMode.BASALT -> true
         ThemeMode.LIGHT -> false
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
-    val colorScheme = if (isDark) DarkColorScheme else LightColorScheme
-    val telemetryColors = if (isDark) DarkTelemetryColors else LightTelemetryColors
+    val colorScheme = when {
+        isBasalt -> BasaltColorScheme
+        isDark -> DarkColorScheme
+        else -> LightColorScheme
+    }
+    val telemetryColors = when {
+        isBasalt -> BasaltTelemetryColors
+        isDark -> DarkTelemetryColors
+        else -> LightTelemetryColors
+    }
+    val typography = if (isBasalt) BasaltTypography else RigPulseTypography
 
     val view = LocalView.current
     if (!view.isInEditMode) {
@@ -183,7 +246,7 @@ fun RigPulseTheme(
     CompositionLocalProvider(LocalTelemetryColors provides telemetryColors) {
         MaterialTheme(
             colorScheme = colorScheme,
-            typography = RigPulseTypography,
+            typography = typography,
             shapes = RigPulseShapes,
             content = content,
         )

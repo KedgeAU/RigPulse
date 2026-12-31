@@ -26,6 +26,7 @@ class WearFleetSyncPublisher(private val context: Context) {
         statuses: Map<String, HostConnectionStatus>,
         snapshots: Map<String, SystemTelemetrySnapshot>,
         nowMs: Long = System.currentTimeMillis(),
+        themeName: String = "tokyo_storm",
     ): Result<Unit> = runCatching {
         val payloadJson = buildFleetSnapshotJson(
             hosts = hosts,
@@ -33,6 +34,7 @@ class WearFleetSyncPublisher(private val context: Context) {
             snapshots = snapshots,
             nowMs = nowMs,
             localDeviceName = resolveLocalDeviceName(),
+            themeName = themeName,
         )
         val request = PutDataMapRequest.create(FLEET_SNAPSHOT_PATH).apply {
             dataMap.putString(KEY_PAYLOAD_JSON, payloadJson)
@@ -70,6 +72,7 @@ class WearFleetSyncPublisher(private val context: Context) {
             snapshots: Map<String, SystemTelemetrySnapshot>,
             nowMs: Long = System.currentTimeMillis(),
             localDeviceName: String = "This Device",
+            themeName: String = "tokyo_storm",
         ): String {
             val devicesArray = JSONArray()
             hosts.forEach { host ->
@@ -122,6 +125,7 @@ class WearFleetSyncPublisher(private val context: Context) {
 
             return JSONObject().apply {
                 put("updatedAtMs", nowMs)
+                put("theme", themeName)
                 put("devices", devicesArray)
             }.toString()
         }

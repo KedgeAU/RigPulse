@@ -25,7 +25,10 @@ data class WearDeviceSummary(
 data class WearFleetSnapshot(
     val updatedAtMs: Long = 0L,
     val devices: List<WearDeviceSummary> = emptyList(),
-)
+    val theme: String = "tokyo_storm",
+) {
+    val isBasalt: Boolean get() = theme.equals("basalt", ignoreCase = true)
+}
 
 object WearFleetContract {
     const val FLEET_SNAPSHOT_PATH = "/rigpulse/fleet_snapshot"
@@ -38,6 +41,7 @@ object WearFleetContract {
         return runCatching {
             val root = JSONObject(rawJson)
             val updatedAtMs = root.optLong("updatedAtMs", 0L)
+            val theme = root.optString("theme", "tokyo_storm").ifBlank { "tokyo_storm" }
             val arr = root.optJSONArray("devices")
             val devices = mutableListOf<WearDeviceSummary>()
             if (arr != null) {
@@ -58,7 +62,7 @@ object WearFleetContract {
                     )
                 }
             }
-            WearFleetSnapshot(updatedAtMs = updatedAtMs, devices = devices)
+            WearFleetSnapshot(updatedAtMs = updatedAtMs, devices = devices, theme = theme)
         }.getOrDefault(WearFleetSnapshot())
     }
 

@@ -55,7 +55,8 @@ fun WearRigPulseApp(
 ) {
     val devices = snapshot.devices
 
-    WearRigPulseTheme {
+    WearRigPulseTheme(isBasalt = snapshot.isBasalt) {
+        val palette = LocalWearPalette.current
         if (devices.isEmpty()) {
             WearEmptyCircularScreen(
                 isRefreshing = isRefreshing,
@@ -85,13 +86,13 @@ fun WearRigPulseApp(
         Scaffold(
             modifier = Modifier
                 .fillMaxSize()
-                .background(WearStormDeep),
+                .background(palette.bgDeep),
             pageIndicator = {
                 if (devices.size > 1) {
                     HorizontalPageIndicator(
                         pageIndicatorState = pageIndicatorState,
-                        selectedColor = WearStormAccent,
-                        unselectedColor = WearStormBorder,
+                        selectedColor = palette.accent,
+                        unselectedColor = palette.border,
                         modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
@@ -101,7 +102,7 @@ fun WearRigPulseApp(
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(WearStormDeep),
+                    .background(palette.bgDeep),
             ) { pageIndex ->
                 WearCircularDevicePage(
                     device = devices[pageIndex],
@@ -119,25 +120,26 @@ private fun WearCircularDevicePage(
     isRefreshing: Boolean,
     onRequestRefresh: () -> Unit,
 ) {
-    val dotColor = if (device.online) WearStormGreen else WearStormCoral
+    val palette = LocalWearPalette.current
+    val dotColor = if (device.online) palette.ok else palette.error
     val osColor = when {
-        device.osLabel.equals("macOS", ignoreCase = true) -> WearStormPurpleMac
-        device.osLabel.equals("Android", ignoreCase = true) -> WearStormGreen
-        device.osLabel.equals("Windows", ignoreCase = true) -> WearStormTextBody
-        else -> WearStormCyan
+        device.osLabel.equals("macOS", ignoreCase = true) -> palette.macAccent
+        device.osLabel.equals("Android", ignoreCase = true) -> palette.ok
+        device.osLabel.equals("Windows", ignoreCase = true) -> palette.textBody
+        else -> palette.info
     }
     val severity = WearFleetContract.classifyTempSeverity(device.tempC, device.tempLabel)
     val tempColor = when (severity) {
-        WearTempSeverity.COOL -> WearStormGreen
-        WearTempSeverity.WARM -> WearStormAmber
-        WearTempSeverity.HOT -> WearStormCoral
-        WearTempSeverity.NONE -> WearStormTextMuted
+        WearTempSeverity.COOL -> palette.ok
+        WearTempSeverity.WARM -> palette.warn
+        WearTempSeverity.HOT -> palette.error
+        WearTempSeverity.NONE -> palette.textMuted
     }
     val ringColor = when (severity) {
-        WearTempSeverity.COOL -> WearStormGreen
-        WearTempSeverity.WARM -> WearStormAmber
-        WearTempSeverity.HOT -> WearStormCoral
-        WearTempSeverity.NONE -> WearStormBorder
+        WearTempSeverity.COOL -> palette.ok
+        WearTempSeverity.WARM -> palette.warn
+        WearTempSeverity.HOT -> palette.error
+        WearTempSeverity.NONE -> palette.border
     }
 
     val shortName = WearFleetContract.shortTileDeviceName(device.name, device.osLabel)
@@ -149,7 +151,7 @@ private fun WearCircularDevicePage(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(WearStormDeep)
+            .background(palette.bgDeep)
             .semantics {
                 val stateLabel = if (device.online) "Online" else "Offline"
                 contentDescription = "$shortName, ${device.osLabel}, $stateLabel, $tempLabel $tempValue, Free RAM $freeRam, Free CPU $freeCpu"
@@ -178,7 +180,8 @@ private fun WearCircularDevicePage(
                 )
                 Text(
                     text = shortName,
-                    color = WearStormTextPrimary,
+                    color = palette.textPrimary,
+                    fontFamily = palette.bodyFont,
                     fontSize = 13.5.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
@@ -187,14 +190,14 @@ private fun WearCircularDevicePage(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(6.dp))
-                        .background(WearStormSurface)
-                        .border(1.dp, WearStormBorder, RoundedCornerShape(6.dp))
+                        .background(palette.surface)
+                        .border(1.dp, palette.border, RoundedCornerShape(6.dp))
                         .padding(horizontal = 6.dp, vertical = 2.dp),
                 ) {
                     Text(
                         text = device.osLabel,
                         color = osColor,
-                        style = WearMonoLabel,
+                        style = palette.monoLabel,
                         maxLines = 1,
                     )
                 }
@@ -202,14 +205,10 @@ private fun WearCircularDevicePage(
 
             Spacer(modifier = Modifier.height(6.dp))
 
-            // Center: huge tabular JetBrains Mono temp + CPU TEMP / BATT TEMP
+            // Center: huge tabular mono temp + CPU TEMP / BATT TEMP
             Text(
                 text = tempValue,
-                fontFamily = WearJetBrainsMono,
-                fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
-                lineHeight = 36.sp,
-                style = WearMonoMetric.copy(
+                style = palette.monoMetric.copy(
                     fontSize = 32.sp,
                     lineHeight = 36.sp,
                     fontWeight = FontWeight.Bold,
@@ -219,8 +218,8 @@ private fun WearCircularDevicePage(
             )
             Text(
                 text = tempLabel,
-                style = WearMonoLabel.copy(fontSize = 9.5.sp),
-                color = WearStormTextBody,
+                style = palette.monoLabel.copy(fontSize = 9.5.sp),
+                color = palette.textBody,
                 maxLines = 1,
             )
 
@@ -260,27 +259,28 @@ private fun WearMiniStatPill(
     label: String,
     modifier: Modifier = Modifier,
 ) {
+    val palette = LocalWearPalette.current
     val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
             .clip(shape)
-            .background(WearStormSurface)
-            .border(1.dp, WearStormBorder, shape)
+            .background(palette.surface)
+            .border(1.dp, palette.border, shape)
             .padding(horizontal = 6.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         Text(
             text = value,
-            style = WearMonoMetric.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
-            color = WearStormTextPrimary,
+            style = palette.monoMetric.copy(fontSize = 12.5.sp, fontWeight = FontWeight.Bold),
+            color = palette.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
         Text(
             text = label,
-            style = WearMonoLabel.copy(fontSize = 8.sp),
-            color = WearStormTextBody,
+            style = palette.monoLabel.copy(fontSize = 8.sp),
+            color = palette.textBody,
             maxLines = 1,
         )
     }
@@ -291,12 +291,13 @@ private fun CompactRefreshButton(
     isRefreshing: Boolean,
     onClick: () -> Unit,
 ) {
+    val palette = LocalWearPalette.current
     val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = Modifier
             .clip(shape)
-            .background(WearStormSurface)
-            .border(1.dp, WearStormBorder, shape)
+            .background(palette.surface)
+            .border(1.dp, palette.border, shape)
             .clickable(enabled = !isRefreshing, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 5.dp),
         contentAlignment = Alignment.Center,
@@ -305,8 +306,8 @@ private fun CompactRefreshButton(
             CircularProgressIndicator(
                 modifier = Modifier.size(14.dp),
                 strokeWidth = 2.dp,
-                indicatorColor = WearStormAccent,
-                trackColor = WearStormBorder,
+                indicatorColor = palette.accent,
+                trackColor = palette.border,
             )
         } else {
             Row(
@@ -316,13 +317,13 @@ private fun CompactRefreshButton(
                 Icon(
                     imageVector = Icons.Filled.Refresh,
                     contentDescription = stringResource(R.string.wear_action_refresh),
-                    tint = WearStormAccent,
+                    tint = palette.accent,
                     modifier = Modifier.size(13.dp),
                 )
                 Text(
                     text = stringResource(R.string.wear_action_refresh),
-                    color = WearStormTextBody,
-                    style = WearMonoLabel.copy(fontSize = 9.5.sp),
+                    color = palette.textBody,
+                    style = palette.monoLabel.copy(fontSize = 9.5.sp),
                     maxLines = 1,
                 )
             }
@@ -335,13 +336,14 @@ private fun WearEmptyCircularScreen(
     isRefreshing: Boolean,
     onRequestRefresh: () -> Unit,
 ) {
+    val palette = LocalWearPalette.current
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(WearStormDeep),
+            .background(palette.bgDeep),
         contentAlignment = Alignment.Center,
     ) {
-        ThermalBezelRing(color = WearStormBorder)
+        ThermalBezelRing(color = palette.border)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -351,13 +353,15 @@ private fun WearEmptyCircularScreen(
         ) {
             Text(
                 text = stringResource(R.string.app_name),
-                color = WearStormAccent,
+                color = palette.accent,
+                fontFamily = palette.bodyFont,
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Bold,
             )
             Text(
                 text = stringResource(R.string.wear_waiting_body),
-                color = WearStormTextBody,
+                color = palette.textBody,
+                fontFamily = palette.bodyFont,
                 fontSize = 11.5.sp,
                 textAlign = TextAlign.Center,
             )

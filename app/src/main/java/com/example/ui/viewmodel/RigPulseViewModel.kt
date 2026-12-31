@@ -134,14 +134,27 @@ class RigPulseViewModel(application: Application) : AndroidViewModel(application
             }
         }
         viewModelScope.launch {
-            combine(allHosts, hostStatuses, latestSnapshots) { hosts, statuses, snapshots ->
-                Triple(hosts, statuses, snapshots)
-            }.collect { (hosts, statuses, snapshots) ->
+            combine(
+                allHosts,
+                hostStatuses,
+                latestSnapshots,
+                preferences.map { it.themeMode }.distinctUntilChanged(),
+            ) { hosts, statuses, snapshots, themeMode ->
+                listOf(hosts, statuses, snapshots, themeMode)
+            }.collect { combined ->
+                @Suppress("UNCHECKED_CAST")
+                val hosts = combined[0] as List<ComputerHost>
+                @Suppress("UNCHECKED_CAST")
+                val statuses = combined[1] as Map<String, HostConnectionStatus>
+                @Suppress("UNCHECKED_CAST")
+                val snapshots = combined[2] as Map<String, SystemTelemetrySnapshot>
+                val themeMode = combined[3] as ThemeMode
                 if (snapshots.isNotEmpty()) {
                     wearPublishJob?.cancel()
                     wearPublishJob = viewModelScope.launch {
                         delay(400L)
-                        wearSyncPublisher.publishFleetSnapshot(hosts, statuses, snapshots)
+                        val themeName = if (themeMode == ThemeMode.BASALT) "basalt" else "tokyo_storm"
+                        wearSyncPublisher.publishFleetSnapshot(hosts, statuses, snapshots, themeName = themeName)
                     }
                 }
             }

@@ -31,9 +31,25 @@ import com.google.common.util.concurrent.ListenableFuture
  */
 class RigPulseTileService : TileService() {
 
+    private var useBasalt: Boolean = false
+
+    private val colorBgDeep: Int get() = if (useBasalt) 0xFF000000.toInt() else 0xFF1A1B26.toInt()
+    private val colorSurface: Int get() = if (useBasalt) 0xFF171E27.toInt() else 0xFF292E42.toInt()
+    private val colorBorder: Int get() = if (useBasalt) 0xFF2D3745.toInt() else 0xFF414868.toInt()
+    private val colorTextPrimary: Int get() = if (useBasalt) 0xFFE6ECF2.toInt() else 0xFFC0CAF5.toInt()
+    private val colorTextBody: Int get() = if (useBasalt) 0xFFA7B4C4.toInt() else 0xFFA9B1D6.toInt()
+    private val colorMuted: Int get() = if (useBasalt) 0xFF788699.toInt() else 0xFF565F89.toInt()
+    private val colorAccent: Int get() = if (useBasalt) 0xFFB0936A.toInt() else 0xFF7AA2F7.toInt()
+    private val colorCyan: Int get() = if (useBasalt) 0xFF6EA0BC.toInt() else 0xFF7DCFFF.toInt()
+    private val colorPurpleMac: Int get() = if (useBasalt) 0xFFB0936A.toInt() else 0xFFBB9AF7.toInt()
+    private val colorGreen: Int get() = if (useBasalt) 0xFF6D9C7E.toInt() else 0xFF9ECE6A.toInt()
+    private val colorAmber: Int get() = if (useBasalt) 0xFFC2955B.toInt() else 0xFFFF9E64.toInt()
+    private val colorCoral: Int get() = if (useBasalt) 0xFFBE6B6B.toInt() else 0xFFF7768E.toInt()
+
     override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> =
         CallbackToFutureAdapter.getFuture { completer ->
             val snapshot = WearFleetStore.load(applicationContext)
+            useBasalt = snapshot.isBasalt
             val devices = snapshot.devices
 
             val selectedIndex = resolveSelectedIndex(
@@ -101,12 +117,12 @@ class RigPulseTileService : TileService() {
     }
 
     private fun resolveTempRingColor(device: WearDeviceSummary?): Int {
-        if (device == null) return COLOR_BORDER
+        if (device == null) return colorBorder
         return when (WearFleetContract.classifyTempSeverity(device.tempC, device.tempLabel)) {
-            WearTempSeverity.COOL -> COLOR_GREEN
-            WearTempSeverity.WARM -> COLOR_AMBER
-            WearTempSeverity.HOT -> COLOR_CORAL
-            WearTempSeverity.NONE -> COLOR_BORDER
+            WearTempSeverity.COOL -> colorGreen
+            WearTempSeverity.WARM -> colorAmber
+            WearTempSeverity.HOT -> colorCoral
+            WearTempSeverity.NONE -> colorBorder
         }
     }
 
@@ -200,7 +216,7 @@ class RigPulseTileService : TileService() {
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
                         ModifiersBuilders.Background.Builder()
-                            .setColor(argb(COLOR_BG_DEEP))
+                            .setColor(argb(colorBgDeep))
                             .build(),
                     )
                     .build(),
@@ -214,18 +230,18 @@ class RigPulseTileService : TileService() {
         device: WearDeviceSummary,
         openAppAction: ActionBuilders.LaunchAction,
     ): LayoutElementBuilders.LayoutElement {
-        val dotColor = if (device.online) COLOR_GREEN else COLOR_CORAL
+        val dotColor = if (device.online) colorGreen else colorCoral
         val osColor = when {
-            device.osLabel.equals("macOS", ignoreCase = true) -> COLOR_PURPLE_MAC
-            device.osLabel.equals("Android", ignoreCase = true) -> COLOR_GREEN
-            device.osLabel.equals("Windows", ignoreCase = true) -> COLOR_TEXT_BODY
-            else -> COLOR_CYAN
+            device.osLabel.equals("macOS", ignoreCase = true) -> colorPurpleMac
+            device.osLabel.equals("Android", ignoreCase = true) -> colorGreen
+            device.osLabel.equals("Windows", ignoreCase = true) -> colorTextBody
+            else -> colorCyan
         }
         val tempColor = when (WearFleetContract.classifyTempSeverity(device.tempC, device.tempLabel)) {
-            WearTempSeverity.COOL -> COLOR_GREEN
-            WearTempSeverity.WARM -> COLOR_AMBER
-            WearTempSeverity.HOT -> COLOR_CORAL
-            WearTempSeverity.NONE -> COLOR_MUTED
+            WearTempSeverity.COOL -> colorGreen
+            WearTempSeverity.WARM -> colorAmber
+            WearTempSeverity.HOT -> colorCoral
+            WearTempSeverity.NONE -> colorMuted
         }
 
         val shortName = WearFleetContract.shortTileDeviceName(device.name, device.osLabel)
@@ -268,7 +284,7 @@ class RigPulseTileService : TileService() {
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(13.5f))
                             .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
-                            .setColor(argb(COLOR_TEXT_PRIMARY))
+                            .setColor(argb(colorTextPrimary))
                             .build(),
                     )
                     .build(),
@@ -280,7 +296,7 @@ class RigPulseTileService : TileService() {
                         ModifiersBuilders.Modifiers.Builder()
                             .setBackground(
                                 ModifiersBuilders.Background.Builder()
-                                    .setColor(argb(COLOR_SURFACE))
+                                    .setColor(argb(colorSurface))
                                     .setCorner(
                                         ModifiersBuilders.Corner.Builder()
                                             .setRadius(dp(6f))
@@ -291,7 +307,7 @@ class RigPulseTileService : TileService() {
                             .setBorder(
                                 ModifiersBuilders.Border.Builder()
                                     .setWidth(dp(1f))
-                                    .setColor(argb(COLOR_BORDER))
+                                    .setColor(argb(colorBorder))
                                     .build(),
                             )
                             .setPadding(
@@ -344,7 +360,7 @@ class RigPulseTileService : TileService() {
                     .setFontStyle(
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(9.5f))
-                            .setColor(argb(COLOR_TEXT_BODY))
+                            .setColor(argb(colorTextBody))
                             .build(),
                     )
                     .build(),
@@ -404,7 +420,7 @@ class RigPulseTileService : TileService() {
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(12.5f))
                             .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
-                            .setColor(argb(COLOR_TEXT_PRIMARY))
+                            .setColor(argb(colorTextPrimary))
                             .build(),
                     )
                     .build(),
@@ -416,7 +432,7 @@ class RigPulseTileService : TileService() {
                     .setFontStyle(
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(8f))
-                            .setColor(argb(COLOR_TEXT_BODY))
+                            .setColor(argb(colorTextBody))
                             .build(),
                     )
                     .build(),
@@ -430,7 +446,7 @@ class RigPulseTileService : TileService() {
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
                         ModifiersBuilders.Background.Builder()
-                            .setColor(argb(COLOR_SURFACE))
+                            .setColor(argb(colorSurface))
                             .setCorner(
                                 ModifiersBuilders.Corner.Builder()
                                     .setRadius(dp(12f))
@@ -441,7 +457,7 @@ class RigPulseTileService : TileService() {
                     .setBorder(
                         ModifiersBuilders.Border.Builder()
                             .setWidth(dp(1f))
-                            .setColor(argb(COLOR_BORDER))
+                            .setColor(argb(colorBorder))
                             .build(),
                     )
                     .setPadding(
@@ -478,7 +494,7 @@ class RigPulseTileService : TileService() {
                         ModifiersBuilders.Modifiers.Builder()
                             .setBackground(
                                 ModifiersBuilders.Background.Builder()
-                                    .setColor(argb(if (isSelected) COLOR_ACCENT else COLOR_BORDER))
+                                    .setColor(argb(if (isSelected) colorAccent else colorBorder))
                                     .setCorner(
                                         ModifiersBuilders.Corner.Builder()
                                             .setRadius(dp(dotSize / 2f))
@@ -524,7 +540,7 @@ class RigPulseTileService : TileService() {
                 ModifiersBuilders.Modifiers.Builder()
                     .setBackground(
                         ModifiersBuilders.Background.Builder()
-                            .setColor(argb(COLOR_SURFACE))
+                            .setColor(argb(colorSurface))
                             .setCorner(
                                 ModifiersBuilders.Corner.Builder()
                                     .setRadius(dp(13f))
@@ -535,7 +551,7 @@ class RigPulseTileService : TileService() {
                     .setBorder(
                         ModifiersBuilders.Border.Builder()
                             .setWidth(dp(1f))
-                            .setColor(argb(COLOR_BORDER))
+                            .setColor(argb(colorBorder))
                             .build(),
                     )
                     .setClickable(
@@ -554,7 +570,7 @@ class RigPulseTileService : TileService() {
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(15f))
                             .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
-                            .setColor(argb(COLOR_TEXT_PRIMARY))
+                            .setColor(argb(colorTextPrimary))
                             .build(),
                     )
                     .build(),
@@ -575,7 +591,7 @@ class RigPulseTileService : TileService() {
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(16f))
                             .setWeight(LayoutElementBuilders.FONT_WEIGHT_BOLD)
-                            .setColor(argb(COLOR_ACCENT))
+                            .setColor(argb(colorAccent))
                             .build(),
                     )
                     .build(),
@@ -588,7 +604,7 @@ class RigPulseTileService : TileService() {
                     .setFontStyle(
                         LayoutElementBuilders.FontStyle.Builder()
                             .setSize(sp(11.5f))
-                            .setColor(argb(COLOR_TEXT_BODY))
+                            .setColor(argb(colorTextBody))
                             .build(),
                     )
                     .build(),
@@ -617,18 +633,5 @@ class RigPulseTileService : TileService() {
         private const val CLICK_OPEN_APP = "open_rigpulse_wear"
         private const val CLICK_PREV_DEVICE = "tile_prev_device"
         private const val CLICK_NEXT_DEVICE = "tile_next_device"
-
-        private const val COLOR_BG_DEEP = 0xFF1A1B26.toInt()
-        private const val COLOR_SURFACE = 0xFF292E42.toInt()
-        private const val COLOR_BORDER = 0xFF414868.toInt()
-        private const val COLOR_TEXT_PRIMARY = 0xFFC0CAF5.toInt()
-        private const val COLOR_TEXT_BODY = 0xFFA9B1D6.toInt()
-        private const val COLOR_MUTED = 0xFF565F89.toInt()
-        private const val COLOR_ACCENT = 0xFF7AA2F7.toInt()
-        private const val COLOR_CYAN = 0xFF7DCFFF.toInt()
-        private const val COLOR_PURPLE_MAC = 0xFFBB9AF7.toInt()
-        private const val COLOR_GREEN = 0xFF9ECE6A.toInt()
-        private const val COLOR_AMBER = 0xFFFF9E64.toInt()
-        private const val COLOR_CORAL = 0xFFF7768E.toInt()
     }
 }

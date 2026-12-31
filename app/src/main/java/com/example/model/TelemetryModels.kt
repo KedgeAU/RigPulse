@@ -61,6 +61,7 @@ enum class TempUnit(val symbol: String) {
 
 enum class ThemeMode(val label: String) {
     DARK("Tokyo Storm"),
+    BASALT("Basalt"),
     LIGHT("Lab Light"),
     SYSTEM("System");
 

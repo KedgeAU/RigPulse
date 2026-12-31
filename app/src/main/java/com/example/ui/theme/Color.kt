@@ -30,6 +30,28 @@ val StormAmberContainer = Color(0xFF42322D)
 val StormCoralError = Color(0xFFF7768E)
 val StormCoralContainer = Color(0xFF412836)
 
+// Basalt Dark UI palette (~/design-systems/basalt.md)
+val BasaltCanvas = Color(0xFF11161D)
+val BasaltSurface = Color(0xFF171E27)
+val BasaltRaised = Color(0xFF1F2833)
+val BasaltBorder = Color(0xFF2D3745)
+
+val BasaltTextPrimary = Color(0xFFE6ECF2)
+val BasaltTextSecondary = Color(0xFFA7B4C4)
+val BasaltTextMuted = Color(0xFF788699)
+
+val BasaltBrassPrimary = Color(0xFFB0936A)
+val BasaltBrassContainer = Color(0xFF2F2A22)
+val BasaltOnAccent = Color(0xFF11161D)
+
+val BasaltSteelTealInfo = Color(0xFF6EA0BC)
+val BasaltOk = Color(0xFF6D9C7E)
+val BasaltOkContainer = Color(0xFF1D2C24)
+val BasaltWarn = Color(0xFFC2955B)
+val BasaltWarnContainer = Color(0xFF33291D)
+val BasaltError = Color(0xFFBE6B6B)
+val BasaltErrorContainer = Color(0xFF332022)
+
 // Lab Instrument Light palette
 val LabBg = Color(0xFFF4F7FB)
 val LabSurface = Color(0xFFFFFFFF)
